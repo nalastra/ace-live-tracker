@@ -1,0 +1,9 @@
+{
+  "name": "ace-live-tracker",
+  "version": "8.6.4",
+  "private": true,
+  "description": "ACE Live Tracker map app (SJRRC). Keys are injected at build time.",
+  "scripts": {
+    "build": "node build.mjs"
+  }
+}
