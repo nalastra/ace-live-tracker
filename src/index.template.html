@@ -2068,12 +2068,6 @@ if (window.matchMedia) Object.keys(UI_MODE_MQ).forEach(k => {
   .sh-title-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
   .sh-title-row h2 { margin: 0; font-size: 1rem; font-weight: 800; color: var(--navy); }
   .sh-head-actions { display: flex; align-items: center; gap: 6px; flex: none; }
-  .sh-pins-btn[aria-pressed="false"] { background: #fff; color: var(--navy); border-color: rgba(27,42,74,0.22); }
-  .sh-zoom-btn {
-    appearance: none; border: 1px solid rgba(119,41,125,0.24); background: #F7EFF9; color: var(--ace-dark);
-    font-size: 0.75rem; font-weight: 700; border-radius: 999px; padding: 0 12px; min-height: 44px; cursor: pointer;
-    white-space: nowrap;
-  }
   .chip-strip {
     display: flex; align-items: center; gap: 6px; overflow-x: auto; padding: 2px 0 6px;
     -webkit-overflow-scrolling: touch; scrollbar-width: none;
@@ -2343,7 +2337,6 @@ if (window.matchMedia) Object.keys(UI_MODE_MQ).forEach(k => {
   .tt th .th-state { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
   @media (max-width: 359.98px) {
     .sh-head { padding: 8px 10px 6px; }
-    .sh-zoom-btn { padding: 0 9px; font-size: 0.75rem; }
   }
 
   /* ==== V8.6 QA patch: F1/B1 matrix fit, F3 neutral wave card, P4 mini card above tab bar, P6 shuttles drawer ==== */
@@ -2375,6 +2368,29 @@ if (window.matchMedia) Object.keys(UI_MODE_MQ).forEach(k => {
     height: min(50dvh, calc(100dvh - var(--topbar-b, 62px) - var(--tabbar-h) - env(safe-area-inset-bottom) - 180px)) !important;
     max-height: calc((100dvh - var(--topbar-b, 62px) - var(--tabbar-h) - env(safe-area-inset-bottom)) * 0.58) !important;
   }
+  /* ==== V8.6.1: Option A cards-only Shuttles selector, reset pill, Schedules chips wrap, matrix area wrap ==== */
+  .sh-all8 {
+    appearance: none; flex: none; min-width: 44px; min-height: 44px; padding: 0 12px; border-radius: 999px;
+    border: 1px solid rgba(119,41,125,0.32); background: #fff; color: var(--ace-dark);
+    font: inherit; font-size: 0.8125rem; font-weight: 800; cursor: pointer; white-space: nowrap;
+  }
+  .sh-all8[hidden] { display: none !important; }
+  .sh-all8:hover { background: #F6EEF7; }
+  .sh-card.active { border-color: var(--ace); box-shadow: inset 0 0 0 1px var(--ace); }
+  .sh-card-main:focus-visible, .sh-all8:focus-visible { outline: 2px solid var(--ace); outline-offset: 2px; }
+  /* Schedules -> Shuttles route chips wrap onto compact rows instead of clipping off the right edge. */
+  #scChipStrip { flex-wrap: wrap; overflow-x: visible; row-gap: 6px; }
+  /* Matrix route column: wrap at spaces only; the abbreviation stays with its town (S. Sunnyvale). */
+  .sh-mx-rt, .sh-mx-area { overflow-wrap: normal; word-break: normal; }
+  table.sh-mx tbody th { overflow-wrap: normal; word-break: normal; }
+  /* Phone half-height Shuttles drawer leaves ~46-48% of the live map above it. */
+  :where(html[data-ui="sheet"]) body[data-tab="shuttles"].sh-open .rail {
+    height: min(48dvh, calc(100dvh - var(--topbar-b, 62px) - var(--tabbar-h) - env(safe-area-inset-bottom) - 210px)) !important;
+    max-height: calc((100dvh - var(--topbar-b, 62px) - var(--tabbar-h) - env(safe-area-inset-bottom)) * 0.54) !important;
+  }
+  /* Phone drawer: tighter route rows so 4 of the 8 routes show without scrolling. */
+  :where(html[data-ui="sheet"]) #paneShuttles .sh-cards { gap: 6px; padding-top: 8px; }
+  :where(html[data-ui="sheet"]) #paneShuttles .sh-card { min-height: 54px; padding-top: 4px; padding-bottom: 4px; }
 </style>
 </head>
 <body data-tab="trains">
@@ -2479,18 +2495,17 @@ if (window.matchMedia) Object.keys(UI_MODE_MQ).forEach(k => {
             <div class="sh-title-row">
               <h2>Shuttles</h2>
               <div class="sh-head-actions">
-                <button type="button" class="sh-zoom-btn sh-pins-btn" id="shMapPins" aria-pressed="true" aria-label="Hide shuttle pins on map">Map pins: On</button>
+                <button type="button" class="sh-all8" id="shShowAll" hidden aria-label="Show all 8 shuttle routes">← All 8</button>
                 <button type="button" class="sh-collapse" id="shCollapse" aria-label="Collapse live shuttles drawer" aria-controls="shPane">Hide ▾</button>
               </div>
             </div>
             <div class="sh-hub-banner" id="shHubBanner" role="status">
               <div class="sh-hub-copy">
                 <div class="sh-hub-title" id="shHubTitle">All 8 shuttles meet ACE 03</div>
-                <div class="sh-hub-sub" id="shHubSub">Waiting together at Great America hub</div>
+                <div class="sh-hub-sub" id="shHubSub"></div>
               </div>
               <span class="sh-hub-dep" id="shHubDep">Dep. 7:31</span>
             </div>
-            <div class="chip-strip" id="shChipStrip" role="group" aria-label="Filter shuttle route"></div>
           </div>
           <div class="sh-cards" id="shCardsList"></div>
         </section>
@@ -2847,11 +2862,10 @@ function stopTipOpen() { return !!(stopTip.tip && map.hasLayer(stopTip.tip)); }
 })();
 
 let shuttlesOn = false;
-let shuttleMapPins = true;   // V8.5.1: in-tab "Map pins" toggle (Shuttles tab only)
-// V8.5.1: shuttle lines, stops and dots exist on the map only while the Shuttles tab is
-// active and the user has not turned map pins off. body[data-tab] is the tab source of truth.
+// Shuttle lines, stops and dots exist on the map only while the Shuttles tab is active.
+// body[data-tab] is the tab source of truth.
 function shuttlesShownOnMap() {
-  return shuttlesOn && shuttleMapPins && document.body.dataset.tab === 'shuttles';
+  return shuttlesOn && document.body.dataset.tab === 'shuttles';
 }
 function syncShuttles() {
   const z = map.getZoom();
@@ -3505,13 +3519,6 @@ function tickShuttles() {
   }
 }
 
-function syncShuttlePinsBtn() {
-  const b = document.getElementById('shMapPins');
-  if (!b) return;
-  b.setAttribute('aria-pressed', shuttleMapPins ? 'true' : 'false');
-  b.setAttribute('aria-label', shuttleMapPins ? 'Hide shuttle pins on map' : 'Show shuttle pins on map');
-  b.textContent = shuttleMapPins ? 'Map pins: On' : 'Map pins: Off';
-}
 
 function setShuttlesActive(on) {
   if (shuttlesOn === on) return;
@@ -5927,11 +5934,22 @@ function routeNeedsOutline(id) {
   return id === 'yellow' || id === 'violet' || id === 'gray';
 }
 
+// V8.6.1: transfer note for a Great America wave. shSec is the shuttle time shown for the wave
+// (AM: shuttles leave; PM: shuttles arrive). The minute gap is computed from that time and the
+// train's Great America time. AM westbound: shuttles meet the arriving train and hold for a
+// delayed train. PM eastbound: shuttles only drop riders at the platform before the train leaves;
+// they never wait for a train.
+function shuttleTransferNote(isAm, trainId, shSec) {
+  const gap = Math.max(0, Math.round((isAm ? shSec - trainGaSec(trainId) : trainGaSec(trainId) - shSec) / 60));
+  return isAm
+    ? gap + '-min timed transfer · Shuttles hold for delayed ACE trains'
+    : gap + '-min transfer · Shuttles drop off at Great America platform';
+}
+
 // ---- S2 + D5 (AB3 B + AB7 A): First-Class Shuttles Tab ----
 function renderShuttlesTab() {
-  const chipsEl = document.getElementById('shChipStrip');
   const cardsEl = document.getElementById('shCardsList');
-  if (!chipsEl || !cardsEl) return;
+  if (!cardsEl) return;
   const shList = ACE_EMBEDDED_SCHEDULES.shuttles || [];
   const pt = shuttlePacific(new Date(nowMs()));
   let isAm = pt.sec < 12 * 3600;
@@ -5940,16 +5958,6 @@ function renderShuttlesTab() {
   const nxt = nextTrainForDir(isAm);
   const wave = waveState.wave;
 
-  // Inline 8-route chips
-  let ch = '<button type="button" class="route-chip" data-rid="all" aria-pressed="' + (!shuttleFocus ? 'true' : 'false') + '">All · 8</button>';
-  shList.forEach(s => {
-    const on = shuttleFocus === s.id;
-    ch += '<button type="button" class="route-chip" data-rid="' + gridEsc(s.id) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
-      '<span class="swatch-dot' + (s.outline ? ' swatch-outline' : '') + '" style="background:' + gridEsc(s.color) + '"></span>' +
-      gridEsc(s.name) +
-    '</button>';
-  });
-  chipsEl.innerHTML = ch;
 
   // Honest hub banner: all 8 shuttles meet the same ACE train wave together at Great America
   const firstSh = shList[0];
@@ -5967,14 +5975,15 @@ function renderShuttlesTab() {
     if (hubDep) hubDep.hidden = true;
   } else {
     if (hubTitle) hubTitle.textContent = 'All 8 shuttles meet ' + displayId(wave.id);
-    if (hubSub) hubSub.textContent = isAm ? 'Waiting together at Great America hub' : 'Timed arrivals into Great America hub';
+    if (hubSub) hubSub.textContent = shuttleTransferNote(isAm, wave.id, waveDep);
     if (hubDep) { hubDep.hidden = false; hubDep.textContent = (isAm ? 'Dep. ' : 'Arr. ') + fmtClockCompact(waveDep); }
   }
 
-  // Route cards (filtered if a single route chip is active, else all 8)
-  const shown = shuttleFocus ? shList.filter(s => s.id === shuttleFocus) : shList;
+  // V8.6.1 Option A: the 8 route cards are the only route selector; all 8 always listed.
+  const all8 = document.getElementById('shShowAll');
+  if (all8) all8.hidden = !shuttleFocus;
   const liveShuttles = (window._shuttles || []).filter(x => !x.anchor);
-  cardsEl.innerHTML = shown.map(s => {
+  cardsEl.innerHTML = shList.map(s => {
     const liveHit = liveShuttles.find(x => shuttleOnRoute(x, s.id));
     const runs = isAm ? s.am : s.pm;
     const run = runs.find(r => r.train === (wave ? wave.id : nxt.id)) || runs[0];
@@ -5985,7 +5994,7 @@ function renderShuttlesTab() {
     const active = shuttleFocus === s.id ? ' active' : '';
     return '<div class="sh-card' + active + '">' +
       '<span class="sh-bar' + (s.outline ? ' swatch-outline' : '') + '" style="background:' + gridEsc(s.color) + '"></span>' +
-      '<button type="button" class="sh-card-main" data-sh-select="' + gridEsc(s.id) + '">' +
+      '<button type="button" class="sh-card-main" data-sh-select="' + gridEsc(s.id) + '" aria-pressed="' + (shuttleFocus === s.id ? 'true' : 'false') + '">' +
         '<div class="sh-card-info">' +
           '<div class="sh-card-name"><span class="swatch-dot' + (s.outline ? ' swatch-outline' : '') + '" style="background:' + gridEsc(s.color) + '"></span>' + gridEsc(s.name) + ' <span class="sh-vta-tag">' + gridEsc(s.vta || '') + '</span></div>' +
           '<div class="sh-card-meta">' + gridEsc(subTxt) + '</div>' +
@@ -6065,7 +6074,7 @@ function shuttleWaveCardHtml(isAm, nextId) {
   return '<div class="sc-wave-card">' +
     '<div class="sc-wave-top"><span class="sc-wave-title">' + gridEsc(displayId(nextId)) + ' · Great America Hub</span><span class="sc-wave-pill">Next Wave</span></div>' +
     '<div class="sc-wave-main">' + gridEsc(mainLine) + '</div>' +
-    '<div class="sc-wave-sub">5-min timed transfer · Shuttles hold for delayed ACE trains</div>' +
+    '<div class="sc-wave-sub">' + gridEsc(shuttleTransferNote(isAm, nextId, shSec)) + '</div>' +
   '</div>';
 }
 function shuttleScheduleMatrixHtml(isAm, nextId) {
@@ -6095,8 +6104,8 @@ function shuttleScheduleMatrixHtml(isAm, nextId) {
   rows.forEach(r => {
     const runs = isAm ? r.s.am : r.s.pm;
     h += '<tr data-mx-route="' + gridEsc(r.s.id) + '" data-mx-line="' + gridEsc(r.line) + '"><th scope="row">' +
-      '<div class="sh-mx-rt"><span class="swatch-dot' + (r.s.outline ? ' swatch-outline' : '') + '" style="background:' + gridEsc(r.s.color) + '"></span>' + gridEsc(r.label) + '</div>' +
-      '<span class="sh-mx-area">' + gridEsc(r.s.area) + ' · VTA ' + gridEsc(r.s.vta) + '</span></th>';
+      '<div class="sh-mx-rt"><span class="swatch-dot' + (r.s.outline ? ' swatch-outline' : '') + '" style="background:' + gridEsc(r.s.color) + '"></span>' + gridEsc(r.label).replace(/ \u00b7 (Line) ([12])$/, '\u00a0\u00b7 $1\u00a0$2') + '</div>' +
+      '<span class="sh-mx-area">' + gridEsc(r.s.area).replace(/^([NSEW])\. /, '$1.\u00a0') + ' · VTA ' + gridEsc(r.s.vta) + '</span></th>';
     trainIds.forEach(tid => {
       const hit = runs.find(x => x.train === tid && (!r.line || x.line === r.line));
       const nx = tid === nextId ? ' class="is-next"' : '';
@@ -6285,10 +6294,8 @@ function setActiveTab(tab, focusTab) {
     titleEl.textContent = tab === 'shuttles' ? 'Shuttles' : (tab === 'schedules' ? 'Schedules' : 'Live Tracker');
   }
   if (tab === 'shuttles') {
-    shuttleMapPins = true;   // entering Shuttles starts with pins shown
     shuttleFocus = null;
     if (typeof window.uiShDrawerSet === 'function') window.uiShDrawerSet(false);
-    syncShuttlePinsBtn();
     setShuttlesActive(true);
     syncShuttles();
     tickShuttles();
@@ -6354,26 +6361,13 @@ function jumpToShuttleSchedule(routeId) {
     if (uiPhone() && activeTab === 'shuttles' && document.body.classList.contains('sh-open')) setShOpen(false);
   });
 
-  // B1 + B2: Map pins toggle preserves user's selected route filter when toggled Off -> On
-  const pins = document.getElementById('shMapPins');
-  if (pins) pins.addEventListener('click', () => {
-    shuttleMapPins = !shuttleMapPins;
-    if (!shuttleMapPins) { hideStopTip(); if (isShuttleCard(selected)) hideSheet(); }
-    syncShuttlePinsBtn();
-    syncShuttles();
-    tickShuttles();
+  const shShowAll = document.getElementById('shShowAll');
+  if (shShowAll) shShowAll.addEventListener('click', () => {
+    clearShuttleSelection();
+    fitAllShuttles(true);
     renderShuttlesTab();
-    placeTrainLabels();
-  });
-
-  const shChips = document.getElementById('shChipStrip');
-  if (shChips) shChips.addEventListener('click', ev => {
-    const b = ev.target.closest('button[data-rid]');
-    if (!b) return;
-    const rid = b.dataset.rid;
-    if (rid === 'all') { clearShuttleSelection(); fitAllShuttles(true); }
-    else toggleShuttleRoute(rid);
-    renderShuttlesTab();
+    const first = document.querySelector('#shCardsList .sh-card-main');
+    if (first) first.focus({ preventScroll: true });
   });
 
   const shCards = document.getElementById('shCardsList');
