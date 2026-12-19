@@ -744,6 +744,20 @@ svg.leaflet-image-layer.leaflet-interactive path {
   .sh-pick-row .swatch-dot { flex: none; width: 14px; height: 14px; border-radius: 50%; box-shadow: 0 0 0 1.5px #fff, 0 0 0 2.5px rgba(27,42,74,.25); }
   .sh-pick-row small { font-weight: 600; color: #4B5563; }
   .sh-pick-close:focus-visible, .sh-pick-row:focus-visible { outline: 2px solid #1B2A4A; outline-offset: 2px; }
+
+  /* ==== V8.6.5: iOS Safari touch/scroll containment ==== */
+  /* The document itself never scrolls or rubber-bands, so an overscroll inside a drawer can no
+     longer chain to the root and start Safari pull-to-refresh. body is not position:fixed, so
+     100dvh, safe-area insets and Leaflet sizing are unchanged. */
+  html, body { overflow: hidden; overscroll-behavior: none; }
+  /* Every drawer scroll body contains its own overscroll, in all layout modes. */
+  .sh-scroll, .sh-cards, .grid-scroll, .sc-scroll, .sc-body, .sh-pick-pop, .sheet, .rail { overscroll-behavior: contain; }
+  .sh-scroll, .sh-cards, .grid-scroll, .sc-scroll { touch-action: pan-y; }
+  .gridwrap, .sc-matrix-wrap, .chip-strip { overscroll-behavior: contain; touch-action: pan-x pan-y; }
+  .sh-pick-pop, .sheet { touch-action: pan-y; }
+  /* Non-scrolling chrome never starts a pan. */
+  header .topbar, #gpsBanner, .tab-nav, .rail-handle-wrap, .rail-handle, .sh-handle-wrap, .sh-handle,
+  .sh-head, .sc-pinned, .rail-collapse { touch-action: manipulation; }
 </style>
 <script>
 // Layout breakpoints, defined once. uiModeSync() puts the mode on <html data-ui>:
@@ -6770,6 +6784,69 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('focus', resumeLive);
 window.addEventListener('pageshow', ev => { if (ev.persisted || !_tickTimer) startUnifiedLoops(); resumeLive(); });
 window.addEventListener('online', resumeLive);
+// ==== V8.6.5: touch boundary guard for iOS Safari ====
+// overscroll-behavior alone does not stop Safari pull-to-refresh when a drag starts on a
+// non-scrolling surface (drawer header, tab bar, top bar) or pulls down at scrollTop 0.
+// This non-passive touchmove guard cancels only those boundary drags. Taps are never
+// cancelled (touchstart is untouched), in-bounds native scrolling is left alone, and
+// touches that start on the map are ignored so pan and pinch keep working.
+(function installTouchScrollGuard() {
+  const OVERLAYS = '#rail, #sheet, header, #gpsBanner, #opsBanner, #tileOfflinePill, .sh-pick-pop, .skip-link';
+  const SLOP = 6;
+  let g = null;
+  const scrollable = (el, axis) => {
+    const cs = getComputedStyle(el);
+    const ov = axis === 'y' ? cs.overflowY : cs.overflowX;
+    if (ov !== 'auto' && ov !== 'scroll') return false;
+    return axis === 'y' ? el.scrollHeight > el.clientHeight + 1 : el.scrollWidth > el.clientWidth + 1;
+  };
+  // Nearest scrollable ancestor (inclusive) up to and including the overlay root.
+  function scrollerFor(target, root, axis) {
+    for (let el = target; el && el.nodeType === 1; el = el.parentElement) {
+      if (scrollable(el, axis)) return el;
+      if (el === root) break;
+    }
+    return null;
+  }
+  document.addEventListener('touchstart', ev => {
+    g = null;
+    if (ev.touches.length !== 1) return;
+    const t = ev.target;
+    if (!(t instanceof Element)) return;
+    const root = t.closest(OVERLAYS);
+    if (!root) return;
+    const mapEl = document.getElementById('map');
+    if (mapEl && mapEl.contains(t) && !root.classList.contains('sh-pick-pop')) return;
+    const p = ev.touches[0];
+    g = { root, target: t, x0: p.clientX, y0: p.clientY, axis: null,
+          sy: scrollerFor(t, root, 'y'), sx: scrollerFor(t, root, 'x') };
+  }, { passive: true, capture: true });
+  document.addEventListener('touchmove', ev => {
+    if (!g || ev.touches.length !== 1 || !ev.cancelable) return;
+    const p = ev.touches[0];
+    const dx = p.clientX - g.x0, dy = p.clientY - g.y0;
+    if (!g.axis) {
+      if (Math.abs(dx) < SLOP && Math.abs(dy) < SLOP) return;
+      g.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+    }
+    let block;
+    if (g.axis === 'y') {
+      const s = g.sy;
+      if (!s) block = true;
+      else if (dy > 0) block = s.scrollTop <= 0;                                   // pulling down at the top
+      else block = s.scrollTop + s.clientHeight >= s.scrollHeight - 1;            // pushing up at the bottom
+    } else {
+      const s = g.sx;
+      if (s) block = dx > 0 ? s.scrollLeft <= 0 : s.scrollLeft + s.clientWidth >= s.scrollWidth - 1;
+      else block = true;                                                         // sideways drag with no horizontal scroller
+    }
+    if (block) ev.preventDefault();
+  }, { passive: false, capture: true });
+  const end = () => { g = null; };
+  document.addEventListener('touchend', end, { passive: true, capture: true });
+  document.addEventListener('touchcancel', end, { passive: true, capture: true });
+})();
+
 </script>
 </body>
 </html>
