@@ -733,6 +733,17 @@ svg.leaflet-image-layer.leaflet-interactive path {
     :where(html[data-ui="sheet"]) #gridwrap .tt .th-btn { min-height: 40px; padding: 4px 1px 3px; }
     :where(html[data-ui="sheet"]) #gridwrap .tt thead th { padding-top: 4px; padding-bottom: 3px; }
   }
+  /* V8.6.4 F1: chooser for overlapping shuttle dots (dots stay on their routes, so dots near
+     Great America can share one tap area). Light card, 44 px rows, no backdrop-filter. */
+  .sh-pick-pop { position: absolute; z-index: var(--z-cards); width: 212px; padding: 8px; box-sizing: border-box; overflow-y: auto; -webkit-overflow-scrolling: touch; background: #fff; border-radius: 14px; box-shadow: 0 8px 24px rgba(27,42,74,.22), 0 0 0 1px rgba(27,42,74,.08); }
+  .sh-pick { font-family: inherit; color: #1B2A4A; }
+  .sh-pick-head { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding-left: 6px; }
+  .sh-pick-title { font-size: 13px; font-weight: 800; }
+  .sh-pick-close { flex: none; width: 44px; height: 44px; border: 0; border-radius: 10px; background: transparent; color: #1B2A4A; font-size: 24px; line-height: 1; cursor: pointer; }
+  .sh-pick-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; margin-top: 4px; padding: 6px 10px; border: 1px solid rgba(27,42,74,.12); border-radius: 10px; background: #fff; color: #1B2A4A; font: inherit; font-size: 14px; font-weight: 700; text-align: left; cursor: pointer; }
+  .sh-pick-row .swatch-dot { flex: none; width: 14px; height: 14px; border-radius: 50%; box-shadow: 0 0 0 1.5px #fff, 0 0 0 2.5px rgba(27,42,74,.25); }
+  .sh-pick-row small { font-weight: 600; color: #4B5563; }
+  .sh-pick-close:focus-visible, .sh-pick-row:focus-visible { outline: 2px solid #1B2A4A; outline-offset: 2px; }
 </style>
 <script>
 // Layout breakpoints, defined once. uiModeSync() puts the mode on <html data-ui>:
@@ -2704,6 +2715,7 @@ setTimeout(openAtHome, 400);
   btn.textContent = '⌂';
   L.DomEvent.on(btn, 'click', function(ev){
     L.DomEvent.stop(ev);
+    closeShuttlePicker();
     hideStopTip();
     clearShuttleSelection();
     shuttleSavedView = null;
@@ -3422,108 +3434,39 @@ function showShuttleSheet(t) {
   document.getElementById('sheet').classList.add('show');
   document.body.classList.add('detail');
 }
-// Shuttle dot layout. Shuttles closer than SHUTTLE_STACK_PX on screen (layovers at Great
-// America) form a group: a column SHUTTLE_STACK_GAP px apart, or 2-3 columns SHUTTLE_COL_GAP
-// apart. Each group, and each lone dot, takes the nearest spot (within SHUTTLE_SHIFT_MAX px)
-// where every dot is on the map, clear of the top bar, menu, map controls, card and train
-// markers, and clear of the dots and labels already placed, so each dot keeps its own tap
-// area. Nothing fits: the plain column. Returns { id: [dx, dy] } screen offsets.
-const SHUTTLE_STACK_PX = 20;
-const SHUTTLE_STACK_GAP = 26;
-const SHUTTLE_COL_GAP = 84;
-const SHUTTLE_DOT_R = 13;
-const SHUTTLE_SHIFT_MAX = 260;
-const SHUTTLE_SHIFTS = (() => {
-  const out = [];
-  for (let dx = -SHUTTLE_SHIFT_MAX; dx <= SHUTTLE_SHIFT_MAX; dx += 13)
-    for (let dy = -SHUTTLE_SHIFT_MAX; dy <= SHUTTLE_SHIFT_MAX; dy += 13)
-      if (dx * dx + dy * dy <= SHUTTLE_SHIFT_MAX * SHUTTLE_SHIFT_MAX) out.push([dx, dy]);
-  return out.sort((a, b) => (a[0] * a[0] + a[1] * a[1]) - (b[0] * b[0] + b[1] * b[1]));
-})();
-const SHUTTLE_BLOCKERS = ['header .topbar', '#sheet.show', '#rail', '#opsBanner.on',
-  '.leaflet-control-container .leaflet-control', '.train-wrap .train-dot', '.train-wrap:not(.lbl-hide) .train-label'];
-function shuttleBlockers() {
-  const box = map.getContainer().getBoundingClientRect();
-  const rects = [];
-  document.querySelectorAll(SHUTTLE_BLOCKERS.join(',')).forEach(el => {
-    const r = el.getBoundingClientRect();
-    if (r.width && r.height) rects.push({ l: r.left - box.left - 3, t: r.top - box.top - 3, r: r.right - box.left + 3, b: r.bottom - box.top + 3 });
-  });
-  return { w: box.width, h: box.height, rects, placed: [] };
-}
-function shuttleSlotRects(x, y, name) {
-  const dot = { l: x - SHUTTLE_DOT_R, t: y - SHUTTLE_DOT_R, r: x + SHUTTLE_DOT_R, b: y + SHUTTLE_DOT_R };
-  const all = { l: dot.l, t: dot.t, r: x + 16 + name.length * 7 + 14, b: dot.b };
-  return { dot, all };
-}
-function shuttleRectsHit(a, list) {
-  return list.some(b => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b);
-}
-function shuttleGroupSlots(n, cols) {
-  const rows = Math.ceil(n / cols);
-  const out = [];
-  for (let i = 0; i < n; i++) {
-    const col = Math.floor(i / rows), row = i % rows;
-    out.push([(col - (cols - 1) / 2) * SHUTTLE_COL_GAP, (row - (rows - 1) / 2) * SHUTTLE_STACK_GAP]);
+// V8.6.4: every shuttle dot (live shuttle or route dot) is drawn exactly at its own
+// position on its route. The earlier collision layout moved dots up to 260 screen px to make
+// room for labels and map controls; at overview zooms those routes meet near Great America,
+// so the dots were pushed far off their lines. No screen offset is applied any more.
+
+// V8.6.4: a live shuttle's timetable position follows its trip shape (ACE_SHUTTLE_SHAPES),
+// and the return-direction shapes of some routes run on streets the single drawn route line
+// (ACE_SHUTTLES pts) does not follow (up to a few hundred metres). The dot is drawn at the
+// nearest point of its own drawn route line, so it always sits on that line.
+function shuttleOnRoutePoint(t) {
+  const meta = ACE_SHUTTLES.find(s => s.id === t.route);
+  const pts = meta && meta.pts;
+  if (!pts || pts.length < 2 || !Number.isFinite(t.lat) || !Number.isFinite(t.lng)) return [t.lat, t.lng];
+  const kx = Math.cos(t.lat * Math.PI / 180);
+  let best = Infinity, out = [t.lat, t.lng];
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i];
+    const ax = a[1] * kx, ay = a[0], bx = b[1] * kx, by = b[0], px = t.lng * kx, py = t.lat;
+    const vx = bx - ax, vy = by - ay, L = vx * vx + vy * vy;
+    let u = L ? ((px - ax) * vx + (py - ay) * vy) / L : 0;
+    u = Math.max(0, Math.min(1, u));
+    const qx = ax + u * vx, qy = ay + u * vy;
+    const d = (px - qx) * (px - qx) + (py - qy) * (py - qy);
+    if (d < best) { best = d; out = [qy, qx / kx]; }
   }
   return out;
 }
-// loose: only the dot must fit; its label may run past the map edge.
-function shuttleFits(p, slots, group, env, loose) {
-  return slots.every(([sx, sy], i) => {
-    const x = p.x + sx, y = p.y + sy;
-    const r = shuttleSlotRects(x, y, group[i].name);
-    return r.all.l >= 4 && r.dot.t >= 4 && r.dot.b <= env.h - 4 && (loose ? r.dot.r : r.all.r) <= env.w - 4 &&
-      !shuttleRectsHit(loose ? r.dot : r.all, env.rects) && !shuttleRectsHit(loose ? r.dot : r.all, env.placed);
-  });
+function shuttleIcon(html) {
+  return L.divIcon({ className: '', html, iconSize: [0, 0], iconAnchor: [0, 0] });
 }
-// A group keeps last paint's shift while it still fits and is no more than SHUTTLE_KEEP_PX
-// farther out than the nearest free spot, so dots do not hop as trains move but do move
-// back when the menu or card frees the map. env.prev: last paint's { dx, dy, cols } per group.
-const SHUTTLE_KEEP_PX = 39;
-let shuttleLayoutPrev = {};
-function shuttlePlaceGroup(p, group, env) {
-  const key = group.map(b => b.id).join('|');
-  const layouts = [1, 2, 3].filter(c => c <= group.length).map(c => shuttleGroupSlots(group.length, c));
-  const fits = (dx, dy, cols, loose) => !!layouts[cols - 1] && shuttleFits({ x: p.x + dx, y: p.y + dy }, layouts[cols - 1], group, env, loose);
-  let pick = null;
-  for (const loose of [false, true]) {
-    for (const [dx, dy] of SHUTTLE_SHIFTS) {
-      for (let c = 1; c <= layouts.length && !pick; c++) if (fits(dx, dy, c, loose)) pick = { dx, dy, cols: c, loose };
-      if (pick) break;
-    }
-    if (pick) break;
-  }
-  const prev = env.prev[key];
-  if (pick && prev && Math.hypot(prev.dx, prev.dy) <= Math.hypot(pick.dx, pick.dy) + SHUTTLE_KEEP_PX && fits(prev.dx, prev.dy, prev.cols, prev.loose)) pick = prev;
-  if (!pick) return layouts[0].map(([sx, sy]) => [p.x + sx, p.y + sy]);
-  env.next[key] = pick;
-  return layouts[pick.cols - 1].map(([sx, sy]) => [p.x + pick.dx + sx, p.y + pick.dy + sy]);
-}
-function shuttleStackOffsets(list) {
-  const items = list.map(t => ({ id: t.id, name: t.name, p: map.latLngToContainerPoint([t.lat, t.lng]) }))
-    .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
-  const env = { ...shuttleBlockers(), prev: shuttleLayoutPrev, next: {} };
-  const off = {};
-  const done = new Set();
-  items.forEach(a => {
-    if (done.has(a.id)) return;
-    const group = items.filter(b => !done.has(b.id) && b.p.distanceTo(a.p) < SHUTTLE_STACK_PX);
-    group.forEach(b => done.add(b.id));
-    const pts = shuttlePlaceGroup(a.p, group, env);
-    group.forEach((b, i) => {
-      off[b.id] = [Math.round(pts[i][0] - b.p.x), Math.round(pts[i][1] - b.p.y)];
-      env.placed.push(shuttleSlotRects(pts[i][0], pts[i][1], b.name).all);
-    });
-  });
-  shuttleLayoutPrev = env.next;
-  return off;
-}
-function shuttleIcon(html, off) {
-  return L.divIcon({ className: '', html, iconSize: [0, 0], iconAnchor: [-off[0], -off[1]] });
-}
-function onShuttleDotTap(t) {
+function onShuttleDotTap(t, tapPt) {
   hideStopTip();
+  if (shuttleOverlapTap(t, tapPt)) return;
   if (shuttleFocus === t.route) {
     clearShuttleSelection();
     if (activeTab === 'shuttles') fitAllShuttles(true);
@@ -3532,6 +3475,159 @@ function onShuttleDotTap(t) {
   }
   if (typeof renderShuttlesTab === 'function') renderShuttlesTab();
 }
+// V8.6.4 F1: dots stay on their own route lines, so near Great America several dots can share
+// one tap area and the top marker would take a tap meant for a dot under it. A tap whose point
+// is within SHUTTLE_OVERLAP_PX of dots of more than one route opens a chooser listing exactly
+// those routes. One route keeps the old behaviour; if the focused route is among them, the tap
+// clears the focus as before.
+const SHUTTLE_OVERLAP_PX = 22;
+let shuttlePickPopup = null;
+let shuttlePickReturn = null;
+function closeShuttlePicker() {
+  if (!shuttlePickPopup) return;
+  const el = shuttlePickPopup;
+  shuttlePickPopup = null;
+  el.remove();
+}
+function shuttleEventPoint(ev) {
+  const e = ev && ev.originalEvent;
+  if (!e || !Number.isFinite(e.clientX) || !Number.isFinite(e.clientY) || (e.clientX === 0 && e.clientY === 0)) return null;
+  const box = map.getContainer().getBoundingClientRect();
+  return L.point(e.clientX - box.left, e.clientY - box.top);
+}
+function shuttleDotVisible(m) {
+  if (!m._icon || !m._map) return false;
+  const w = m._icon.querySelector('.shuttle-wrap');
+  return !!w && !w.classList.contains('dimmed') && getComputedStyle(m._icon).display !== 'none';
+}
+// Routes of the visible dots within SHUTTLE_OVERLAP_PX of pt, in ACE_SHUTTLES order, with one
+// dot of each route (a live shuttle before its route dot).
+function shuttleRoutesNear(pt) {
+  const byRoute = {};
+  Object.values(shuttleMarks).forEach(m => {
+    if (!m._shuttle || !shuttleDotVisible(m)) return;
+    if (map.latLngToContainerPoint(m.getLatLng()).distanceTo(pt) > SHUTTLE_OVERLAP_PX) return;
+    const r = m._shuttle.route;
+    if (!byRoute[r] || (byRoute[r].anchor && !m._shuttle.anchor)) byRoute[r] = m._shuttle;
+  });
+  return ACE_SHUTTLES.filter(s => byRoute[s.id]).map(s => ({ meta: s, dot: byRoute[s.id] }));
+}
+// Returns true when the tap was handled here (chooser opened or focus cleared).
+function shuttleOverlapTap(t, tapPt) {
+  const pt = tapPt || map.latLngToContainerPoint(shuttleOnRoutePoint(t));
+  const near = shuttleRoutesNear(pt);
+  if (shuttleFocus && near.some(n => n.meta.id === shuttleFocus)) {
+    closeShuttlePicker();
+    clearShuttleSelection();
+    if (activeTab === 'shuttles') fitAllShuttles(true);
+    if (typeof renderShuttlesTab === 'function') renderShuttlesTab();
+    return true;
+  }
+  if (near.length < 2) { closeShuttlePicker(); return false; }
+  openShuttlePicker(pt, near);
+  return true;
+}
+function shuttlePickEl(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+// Builds the chooser with DOM calls and textContent, so route names never go through HTML.
+function shuttlePickerNode(near) {
+  const root = shuttlePickEl('div', 'sh-pick');
+  root.setAttribute('role', 'dialog');
+  root.setAttribute('aria-label', 'Choose a shuttle route');
+  const head = shuttlePickEl('div', 'sh-pick-head');
+  head.appendChild(shuttlePickEl('span', 'sh-pick-title', near.length + ' routes here'));
+  const close = shuttlePickEl('button', 'sh-pick-close', '\u00d7');
+  close.type = 'button';
+  close.setAttribute('aria-label', 'Close route chooser');
+  head.appendChild(close);
+  root.appendChild(head);
+  near.forEach(n => {
+    const s = n.meta;
+    const sm = (ACE_EMBEDDED_SCHEDULES.shuttles || []).find(x => x.id === s.id) || {};
+    const row = shuttlePickEl('button', 'sh-pick-row');
+    row.type = 'button';
+    row.dataset.shPick = s.id;
+    const dot = shuttlePickEl('span', 'swatch-dot');
+    dot.style.background = s.color;
+    dot.setAttribute('aria-hidden', 'true');
+    const txt = shuttlePickEl('span', '');
+    txt.appendChild(document.createTextNode(s.name + (sm.vta ? ' ' : '')));
+    if (sm.vta) txt.appendChild(shuttlePickEl('small', '', sm.vta));
+    txt.appendChild(shuttlePickEl('br', ''));
+    txt.appendChild(shuttlePickEl('small', '', s.area));
+    row.appendChild(dot);
+    row.appendChild(txt);
+    root.appendChild(row);
+  });
+  return root;
+}
+function placeShuttlePicker(el, pt) {
+  const box = map.getContainer().getBoundingClientRect();
+  let top = box.top;
+  ['header .topbar', '#gpsBanner'].forEach(sel => {
+    const e = document.querySelector(sel); if (!e) return;
+    const r = e.getBoundingClientRect(); if (r.height && r.bottom > top && r.top < box.bottom) top = Math.max(top, r.bottom);
+  });
+  let bottom = box.bottom;
+  ['#sheet.show', 'body.sh-open #paneShuttles .sh-pane', '#rail', '.tab-nav'].forEach(sel => {
+    const e = document.querySelector(sel); if (!e || getComputedStyle(e).display === 'none') return;
+    const r = e.getBoundingClientRect();
+    if (r.height && r.width > box.width * 0.6 && r.top > top && r.top < bottom) bottom = r.top;
+  });
+  const minY = top - box.top + 8;
+  const bottomLimit = bottom - box.top - 8;
+  el.style.maxHeight = Math.max(120, Math.floor(bottomLimit - minY)) + 'px';
+  const w = el.offsetWidth, h = el.offsetHeight;
+  const minX = 8, maxX = box.width - w - 8;
+  const maxY = bottomLimit - h;
+  const clampX = x => Math.max(minX, Math.min(maxX, x));
+  const clampY = y => Math.max(minY, Math.min(Math.max(minY, maxY), y));
+  let x = pt.x - w / 2, y = pt.y - h - 16;
+  if (y < minY) {
+    if (pt.y + 16 + h <= bottomLimit) y = pt.y + 16;
+    else if (pt.x + 16 + w <= box.width - 8) { x = pt.x + 16; y = pt.y - h / 2; }
+    else { x = pt.x - w - 16; y = pt.y - h / 2; }
+  }
+  el.style.left = Math.round(clampX(x)) + 'px';
+  el.style.top = Math.round(clampY(y)) + 'px';
+}
+function openShuttlePicker(pt, near) {
+  closeShuttlePicker();
+  hideStopTip();
+  shuttlePickReturn = document.activeElement;
+  const el = document.createElement('div');
+  el.className = 'sh-pick-pop';
+  el.appendChild(shuttlePickerNode(near));
+  map.getContainer().appendChild(el);
+  shuttlePickPopup = el;
+  placeShuttlePicker(el, pt);
+  L.DomEvent.disableClickPropagation(el);
+  L.DomEvent.disableScrollPropagation(el);
+  el.addEventListener('click', ev => {
+    const pick = ev.target.closest('[data-sh-pick]');
+    if (pick) {
+      const hit = near.find(n => n.meta.id === pick.dataset.shPick);
+      closeShuttlePicker();
+      if (hit) {
+        selectShuttleRoute(hit.meta.id, hit.dot, false);
+        if (typeof renderShuttlesTab === 'function') renderShuttlesTab();
+      }
+      return;
+    }
+    if (ev.target.closest('.sh-pick-close')) { closeShuttlePicker(); shuttlePickerReturnFocus(); }
+  });
+  const first = el.querySelector('.sh-pick-row');
+  if (first) first.focus({ preventScroll: true });
+}
+function shuttlePickerReturnFocus() {
+  const el = shuttlePickReturn;
+  if (el && el.isConnected && typeof el.focus === 'function') el.focus({ preventScroll: true });
+}
+map.on('movestart zoomstart', closeShuttlePicker);
 function shuttleAnchorDots(liveList) {
   const out = liveList.slice();
   const have = new Set(liveList.map(s => s.route));
@@ -3563,33 +3659,33 @@ function paintShuttleDots(list) {
       delete shuttleMarks[id];
     }
   });
-  const offs = shuttleStackOffsets(shown);
   shown.forEach(t => {
     const html = shuttleMarkerHtml(t);
-    const off = offs[t.id] || [0, 0];
-    const key = html + '|' + off.join(',');
+    const key = html;
     const existing = shuttleMarks[t.id];
     if (existing) {
-      existing.setLatLng([t.lat, t.lng]);
-      if (existing._key !== key) existing.setIcon(shuttleIcon(html, off));
+      existing.setLatLng(shuttleOnRoutePoint(t));
+      if (existing._key !== key) existing.setIcon(shuttleIcon(html));
       existing._key = key;
       existing._shuttle = t;
     } else {
       // keyboard: the icon is focusable (Enter opens it) and is a real tap target; without
       // it Chrome's touch adjustment moved taps near a train onto the focusable train marker.
-      const mk = L.marker([t.lat, t.lng], {
-        icon: shuttleIcon(html, off),
+      const mk = L.marker(shuttleOnRoutePoint(t), {
+        icon: shuttleIcon(html),
         zIndexOffset: 520,
         keyboard: true
       });
       mk._shuttle = t;
       mk._key = key;
-      mk.on('click', () => onShuttleDotTap(mk._shuttle));
+      // Leaflet reports a marker click at the marker's own latLng, so read the real tap point
+      // from the DOM event (overlapping dots: the tap may land off the top marker's centre).
+      mk.on('click', ev => onShuttleDotTap(mk._shuttle, shuttleEventPoint(ev)));
       mk.on('keydown', ev => {
         const e = ev.originalEvent;
         if (e.key !== 'Enter' && e.key !== ' ') return;
         L.DomEvent.preventDefault(e);
-        if (!e.repeat) onShuttleDotTap(mk._shuttle);
+        if (!e.repeat) onShuttleDotTap(mk._shuttle, null);
       });
       mk.addTo(shuttleDotLayer);
       mk._icon.setAttribute('aria-label', 'ACE ' + t.name + ' shuttle');
@@ -3641,6 +3737,7 @@ map.on('moveend', () => { if (shuttlesOn) paintShuttleDots(window._shuttles || [
 // Empty-map tap drops the shuttle selection, its card and a pinned stop name. Leaflet fires
 // map 'click' only when no marker, line or control took the tap and the map was not dragged.
 map.on('click', () => {
+  if (shuttlePickPopup) { closeShuttlePicker(); return; }
   hideStopTip();
   if (document.getElementById('sheet').classList.contains('show')) { closeSheet(); return; }
   if (shuttleFocus || isShuttleCard(selected)) { clearShuttleSelection(); if (typeof renderShuttlesTab === 'function') renderShuttlesTab(); }
@@ -5292,6 +5389,26 @@ function updateLivePill() {
   const rb = document.getElementById('railHandleBadge');
   if (rb) rb.textContent = live.length ? (live.length + ' active') : 'Weekday';
 }
+// V8.6.4: top bar subtitle by view. Shuttles (and Schedules -> Shuttles) never show train-feed
+// wording such as "No trains running"; Trains keeps its own text. runTopStatus is the last
+// subtitle the train refresh or GPS banner wrote, restored when leaving the shuttle view.
+let runTopStatus = null;
+function shuttleStatusText() {
+  if (liveShuttleCount()) return 'Scheduled times';
+  return shuttlePacific(new Date(nowMs())).weekend ? 'Weekday service' : 'No shuttles running';
+}
+function syncTopStatus() {
+  const el = document.getElementById('statusLine');
+  if (!el) return;
+  if (shuttleMapView()) {
+    if (runTopStatus === null) runTopStatus = el.textContent;
+    const txt = shuttleStatusText();
+    if (el.textContent !== txt) el.textContent = txt;
+  } else if (runTopStatus !== null) {
+    el.textContent = runTopStatus;
+    runTopStatus = null;
+  }
+}
 // Top bar status: one line; short forms on phones ("12 s ago", "Seen 10:42 AM").
 function topBarNarrow() { return !!(window.matchMedia && matchMedia('(max-width: 1100px)').matches); }
 function topBarAge(fixMs, now) {
@@ -5309,7 +5426,7 @@ function tickClockText() {
   const status = document.getElementById('statusLine');
   if (status && topAgeLive) {
     const newest = topBarNewestFix();
-    if (newest) gridSetText('statusLine', topBarAge(newest, now));
+    if (newest && !shuttleMapView()) gridSetText('statusLine', topBarAge(newest, now));
   }
   if (selected) {
     const t = (window._trains || []).find(x => x.id === selected);
@@ -5701,6 +5818,7 @@ function uiLegendSync() {
   // also restores the corridor view). Focus goes back to the control that opens the layer.
   document.addEventListener('keydown', ev => {
     if (ev.key !== 'Escape' && ev.key !== 'Esc') return;
+    if (shuttlePickPopup) { closeShuttlePicker(); shuttlePickerReturnFocus(); return; }
     const sh = document.getElementById('sheet');
     if (sh && sh.classList.contains('show')) { document.getElementById('sheetClose').click(); return; }
     if (stopTipOpen()) { hideStopTip(); return; }
@@ -5773,6 +5891,8 @@ function syncGpsBanner() {
   if (subEl) subEl.textContent = 'Showing scheduled times';
   if (liveText) liveText.textContent = 'GPS paused';
   if (statusEl) statusEl.textContent = 'Scheduled times';
+  runTopStatus = 'Scheduled times';
+  syncTopStatus();
   syncGpsZoomOffset();
 }
 
@@ -5880,6 +6000,8 @@ async function refresh() {
       : (list.some(t => t.scheduled)
         ? (topBarNarrow() ? 'Schedule only' : 'Updated ' + lastFetch.toLocaleTimeString([], {hour:'numeric', minute:'2-digit', second:'2-digit'}))
         : (topBarNarrow() ? 'No trains running' : 'No ACE trains reporting right now'));
+    runTopStatus = status.textContent;
+    syncTopStatus();
     if (selected) {
       const t = list.find(x => x.id === selected);
       if (t) showSheet(t);
@@ -6413,6 +6535,7 @@ function renderSchedulesTab(autoScroll) {
 // ---- Primary 3-Tab Switcher ----
 function setActiveTab(tab, focusTab) {
   if (!/^(trains|shuttles|schedules)$/.test(tab)) return;
+  closeShuttlePicker();
   activeTab = tab;
   document.body.dataset.tab = tab;
   document.querySelectorAll('#primaryNav .tab-btn').forEach(b => {
@@ -6448,6 +6571,7 @@ function setActiveTab(tab, focusTab) {
     renderRail();
   }
   updateLivePill();
+  syncTopStatus();
   if (typeof uiRailHandleTitle === 'function') uiRailHandleTitle();
   uiReflowSoon();
 }
@@ -6559,6 +6683,7 @@ function jumpToShuttleSchedule(routeId) {
     scMode = b.dataset.m;
     renderSchedulesTab(true);
     syncScheduleMapView(false);
+    syncTopStatus();
   });
 
   const scDirSeg = document.getElementById('scDirSeg');
