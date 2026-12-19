@@ -1232,6 +1232,16 @@ if (window.matchMedia) Object.keys(UI_MODE_MQ).forEach(k => {
     padding:6px 8px;
   }
   .shuttle-tip .leaflet-tooltip-content { margin:0; }
+  .shuttle-tip .stop-tip-row { display:flex; align-items:center; gap:4px; }
+  /* V8.6.7: the pinned stop card takes taps itself (Leaflet tooltips ignore pointers by default). */
+  .shuttle-tip.stop-tip-pinned { pointer-events:auto; cursor:default; padding:2px 2px 2px 10px; }
+  .shuttle-tip .stop-tip-close {
+    flex:none; width:44px; height:44px; margin:0; padding:0; border:0; border-radius:8px;
+    background:transparent; color:#1B2A4A; font:700 22px/1 Inter, system-ui, sans-serif; cursor:pointer;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .shuttle-tip .stop-tip-close:hover { background:rgba(119,41,125,.08); }
+  .shuttle-tip .stop-tip-close:focus-visible { outline:2px solid #77297D; outline-offset:-2px; }
 
   .shuttle-wrap { position:relative; width:0; height:0; transition:opacity .15s ease; }
   .shuttle-wrap.dimmed { opacity:0.15; }
@@ -2854,7 +2864,8 @@ shuttleSharedStops.addTo(shuttleLayer);
 // One shared name label for shuttle stops. Hover shows it; a tap or click pins it (touch
 // has no hover) until the user taps elsewhere, taps another stop or presses Esc.
 const stopTip = { tip: null, key: '', pinned: false };
-function stopTipContent(info) {
+function stopTipContent(info, pinned) {
+  const frag = document.createDocumentFragment();
   const box = document.createElement('div');
   const name = document.createElement('div');
   name.style.fontWeight = '750';
@@ -2863,14 +2874,34 @@ function stopTipContent(info) {
   sub.style.cssText = 'font-weight:600;color:var(--muted);margin-top:1px';
   sub.textContent = 'ACE shuttle stop' + (info.routes > 1 ? ' · ' + info.routes + ' routes' : '');
   box.append(name, sub);
-  return box;
+  if (pinned) {
+    const row = document.createElement('div');
+    row.className = 'stop-tip-row';
+    row.append(box);
+    frag.append(row);
+  } else {
+    frag.append(box);
+  }
+  if (pinned) {
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'stop-tip-close';
+    close.setAttribute('aria-label', 'Close stop name');
+    close.textContent = '\u00d7';
+    close.addEventListener('click', ev => { ev.stopPropagation(); hideStopTip(); });
+    frag.querySelector('.stop-tip-row').append(close);
+  }
+  return frag;
 }
 function showStopTip(info, pinned) {
-  if (!stopTip.tip) stopTip.tip = L.tooltip({ className: 'shuttle-tip', direction: 'top', offset: [0, -8], opacity: 1, pane: 'stopTips' });
-  stopTip.tip.setLatLng([info.lat, info.lng]).setContent(stopTipContent(info));
+  if (!stopTip.tip) // permanent: Leaflet closes a non-permanent tooltip on map preclick, before the map click
+  // handler runs, so the handler could not tell that a pinned stop card was open.
+  stopTip.tip = L.tooltip({ className: 'shuttle-tip', direction: 'top', offset: [0, -8], opacity: 1, pane: 'stopTips', permanent: true });
+  stopTip.tip.setLatLng([info.lat, info.lng]).setContent(stopTipContent(info, pinned));
   if (!map.hasLayer(stopTip.tip)) map.openTooltip(stopTip.tip);
   stopTip.key = info.key;
   stopTip.pinned = pinned;
+  armStopTip(pinned);
   placeStopTip();
 }
 // Keep the stop name inside the map area: shift it sideways when it runs past the left or
@@ -2887,18 +2918,70 @@ function placeStopTip() {
   else if (r.right > box.right - 8) dx = box.right - 8 - r.right;
   if (dx) el.style.marginLeft = Math.round(dx) + 'px';
   r = el.getBoundingClientRect();
-  const blockers = [document.querySelector('header .topbar'), document.getElementById('shuttleLegend')]
+  const blockers = [document.querySelector('header .topbar'), document.getElementById('gpsBanner'), document.getElementById('shuttleLegend')]
     .filter(b => b && b.getBoundingClientRect().width)
     .map(b => b.getBoundingClientRect());
   const hit = blockers.some(b => r.left < b.right && b.left < r.right && r.top < b.bottom && b.top < r.bottom);
   if (hit || r.top < box.top + 4) el.style.marginTop = Math.round(r.height + 16) + 'px';
 }
+// A pinned card receives pointer events and stops them, so a tap on the card never reaches the
+// map (which would clear the shuttle selection, collapse the drawer or zoom out). A hover label
+// stays pointer-transparent.
+function armStopTip(pinned) {
+  const el = stopTip.tip && stopTip.tip.getElement();
+  if (!el) return;
+  el.classList.toggle('stop-tip-pinned', !!pinned);
+  if (el._stopTipArmed) return;
+  el._stopTipArmed = true;
+  L.DomEvent.disableClickPropagation(el);
+  L.DomEvent.disableScrollPropagation(el);
+  ['click', 'dblclick', 'pointerdown', 'pointerup', 'touchend', 'mousedown', 'mouseup'].forEach(type => {
+    el.addEventListener(type, ev => ev.stopPropagation());
+  });
+  // Dragging on the card must not pan the map or rubber-band the page.
+  el.addEventListener('touchmove', ev => { ev.stopPropagation(); if (ev.cancelable) ev.preventDefault(); }, { passive: false });
+}
+function stopTipPinned() { return stopTip.pinned && stopTipOpen(); }
 function hideStopTip() {
   if (stopTip.tip && map.hasLayer(stopTip.tip)) map.closeTooltip(stopTip.tip);
   stopTip.key = '';
   stopTip.pinned = false;
 }
 function stopTipOpen() { return !!(stopTip.tip && map.hasLayer(stopTip.tip)); }
+
+// V8.6.7: stop dots scale with zoom and with route selection. Each row: [maxZoom, radius,
+// stroke weight]. Overview (no route selected) stays modest; the selected route gets larger dots.
+const STOP_DOT_OVERVIEW = [[12, 3.6, 1.8], [14, 4.4, 2], [99, 5.2, 2.2]];
+const STOP_DOT_SELECTED = [[11, 4.2, 2.0], [12, 5.0, 2.2], [14, 6.5, 2.6], [15, 7.5, 2.8], [99, 8.5, 3]];
+const STOP_HIT_OVERVIEW_R = 14;   // 28 px touch area while browsing all routes
+const STOP_HIT_SELECTED_R = 22;   // 44 px touch area on the selected route
+const STOP_DOT_DIM_R = 3.2;       // other routes while one route is selected (faded to 15%)
+const shuttleStopLayers = [];
+function stopDotSpec(table, z) {
+  return table.find(row => z <= row[0]);
+}
+// Runs on zoomend and when the route focus changes. Updates radii and stroke in place; no DOM rebuild.
+function syncStopDotSizes() {
+  const z = map.getZoom();
+  const ov = stopDotSpec(STOP_DOT_OVERVIEW, z);
+  const sel = stopDotSpec(STOP_DOT_SELECTED, z);
+  shuttleStopLayers.forEach(st => {
+    const onSelected = !!shuttleFocus && st.routes.indexOf(shuttleFocus) !== -1;
+    const dimmed = !!shuttleFocus && !onSelected;
+    const spec = onSelected || (!shuttleFocus && st.routes.length === 1) ? (shuttleFocus ? sel : ov) : ov;
+    const r = dimmed ? STOP_DOT_DIM_R : spec[1];
+    const w = dimmed ? 1.6 : spec[2];
+    if (st.dot.options.radius !== r) st.dot.setRadius(r);
+    if (st.dot.options.weight !== w) st.dot.setStyle({ weight: w });
+    const hr = onSelected ? STOP_HIT_SELECTED_R : STOP_HIT_OVERVIEW_R;
+    if (st.hit.options.radius !== hr) st.hit.setRadius(hr);
+  });
+  // Selected-route stop targets sit above the faded stops of other routes, so a tap near a
+  // selected stop names that stop. Live shuttle dots are markers in the marker pane above.
+  if (shuttleFocus) shuttleStopLayers.forEach(st => {
+    if (st.routes.indexOf(shuttleFocus) !== -1 && st.hit.bringToFront) st.hit.bringToFront();
+  });
+}
 
 (function addShuttleStops() {
   const colorBy = {};
@@ -2936,11 +3019,12 @@ function stopTipOpen() { return !!(stopTip.tip && map.hasLayer(stopTip.tip)); }
       const rm = ACE_SHUTTLES.find(x => x.id === routes[0]);
       if (rm && rm._stops) rm._stops.push(stopDot);
     }
-    // Invisible 22 px hit circle over the 6 px dot, so a finger can find the stop.
+    // Invisible hit circle over the dot, so a finger can find the stop (sized by syncStopDotSizes).
     const hit = L.circleMarker([st.lat, st.lng], {
       pane: 'shuttles', radius: 11, stroke: false, fillColor: '#000', fillOpacity: 0,
       bubblingMouseEvents: false
     }).addTo(dest);
+    shuttleStopLayers.push({ routes: routes, dot: stopDot, hit: hit });
     const info = { key: key, name: st.name, lat: st.lat, lng: st.lng, routes: routes.length };
     hit.on('mouseover', () => { if (!stopTip.pinned) showStopTip(info, false); });
     hit.on('mouseout', () => { if (!stopTip.pinned) hideStopTip(); });
@@ -2949,6 +3033,7 @@ function stopTipOpen() { return !!(stopTip.tip && map.hasLayer(stopTip.tip)); }
       else showStopTip(info, true);
     });
   });
+  syncStopDotSizes();
 })();
 
 (function buildShuttleLegend() {
@@ -3310,6 +3395,7 @@ function applyShuttleFocus() {
       dot.setStyle({ opacity: focused ? 1 : 0.15, fillOpacity: focused ? 1 : 0.15 });
     });
   });
+  syncStopDotSizes();
   syncShuttleMenu();
 }
 function shuttleOnRoute(s, routeId) {
@@ -3744,14 +3830,21 @@ function setShuttlesActive(on) {
 }
 map.on('zoomend', () => {
   syncShuttles();
+  syncStopDotSizes();
   paintShuttleDots(window._shuttles || []);
 });
 // After a pan the dots are laid out again around the menu, card and trains.
 map.on('moveend', () => { if (shuttlesOn) paintShuttleDots(window._shuttles || []); });
 // Empty-map tap drops the shuttle selection, its card and a pinned stop name. Leaflet fires
 // map 'click' only when no marker, line or control took the tap and the map was not dragged.
+// Set when this map click only dismissed a pinned stop card; the drawer handler below reads it.
+let stopTipDismissedClick = false;
 map.on('click', () => {
+  stopTipDismissedClick = false;
   if (shuttlePickPopup) { closeShuttlePicker(); return; }
+  // A pinned stop card: the first tap on the map closes only the card and keeps the route,
+  // the drawer and the zoom.
+  if (stopTipPinned()) { hideStopTip(); stopTipDismissedClick = true; return; }
   hideStopTip();
   if (document.getElementById('sheet').classList.contains('show')) { closeSheet(); return; }
   if (shuttleFocus || isShuttleCard(selected)) { clearShuttleSelection(); if (typeof renderShuttlesTab === 'function') renderShuttlesTab(); }
@@ -5331,9 +5424,17 @@ let drawerScrolledAt = -1e9;
 let drawerFlushTimer = 0;
 const DRAWER_SCROLL_SETTLE_MS = 160;
 const DRAWER_TAP_GRACE_MS = 60;
-function drawerTouchBusy() {
+let drawerImmediate = 0;
+// immediate: an explicit tap/click render. It skips only the 60 ms grace after touchend; a finger
+// still down or a drawer still scrolling (momentum) still holds the write.
+function drawerTouchBusy(immediate) {
   const now = performance.now();
-  return drawerTouches > 0 || now - drawerScrolledAt < DRAWER_SCROLL_SETTLE_MS || now - drawerTouchEndedAt < DRAWER_TAP_GRACE_MS;
+  if (drawerTouches > 0 || now - drawerScrolledAt < DRAWER_SCROLL_SETTLE_MS) return true;
+  return !immediate && now - drawerTouchEndedAt < DRAWER_TAP_GRACE_MS;
+}
+function drawerClickPaint(fn) {
+  drawerImmediate++;
+  try { return fn(); } finally { drawerImmediate--; }
 }
 function drawerWrite(el, html) {
   drawerHtmlMemo.set(el, html);
@@ -5341,9 +5442,13 @@ function drawerWrite(el, html) {
 }
 function setDrawerHtml(el, html) {
   if (!el) return;
-  if (drawerHtmlPending.has(el)) { drawerHtmlPending.set(el, html); scheduleDrawerFlush(); return; }
-  if (drawerHtmlMemo.get(el) === html) return;
-  if (drawerTouchBusy()) { drawerHtmlPending.set(el, html); scheduleDrawerFlush(); return; }
+  const immediate = drawerImmediate > 0;
+  // A tap that started on the drawer leaves its own background render pending; an explicit click
+  // render replaces that pending markup and paints now unless a finger is down or the drawer scrolls.
+  if (drawerHtmlPending.has(el) && !(immediate && !drawerTouchBusy(true))) { drawerHtmlPending.set(el, html); scheduleDrawerFlush(); return; }
+  if (drawerHtmlMemo.get(el) === html) { drawerHtmlPending.delete(el); return; }
+  if (drawerTouchBusy(immediate)) { drawerHtmlPending.set(el, html); scheduleDrawerFlush(); return; }
+  drawerHtmlPending.delete(el);
   drawerWrite(el, html);
 }
 function flushDrawerHtml() {
@@ -5519,7 +5624,7 @@ function gridNextPseudo(tripId) {
     const b = ev.target.closest('button[data-d]');
     if (!b) return;
     gridDirPick = { dir: b.dataset.d, period: gridPeriod(nowMs()) };
-    renderRail();
+    drawerClickPaint(renderRail);
   });
   wrap.addEventListener('click', ev => {
     const nx = ev.target.closest('[data-next]');
@@ -6714,6 +6819,7 @@ function jumpToShuttleSchedule(routeId) {
   if (shHandle) shHandle.addEventListener('click', () => setShOpen(!document.body.classList.contains('sh-open')));
   if (shCollapse) shCollapse.addEventListener('click', () => { setShOpen(false); if (shHandle) shHandle.focus({ preventScroll: true }); });
   if (window.map) map.on('click', () => {
+    if (stopTipDismissedClick) return;
     if (uiPhone() && activeTab === 'shuttles' && document.body.classList.contains('sh-open')) setShOpen(false);
   });
 
@@ -6721,7 +6827,7 @@ function jumpToShuttleSchedule(routeId) {
   if (shShowAll) shShowAll.addEventListener('click', () => {
     clearShuttleSelection();
     fitAllShuttles(true);
-    renderShuttlesTab();
+    drawerClickPaint(renderShuttlesTab);
     const first = document.querySelector('#shCardsList .sh-card-main');
     if (first) first.focus({ preventScroll: true });
   });
@@ -6731,7 +6837,7 @@ function jumpToShuttleSchedule(routeId) {
     const sp = ev.target.closest('button[data-sh-sched]');
     if (sp) { jumpToShuttleSchedule(sp.dataset.shSched); return; }
     const sel = ev.target.closest('button[data-sh-select]');
-    if (sel) { toggleShuttleRoute(sel.dataset.shSelect); renderShuttlesTab(); }
+    if (sel) { toggleShuttleRoute(sel.dataset.shSelect); drawerClickPaint(renderShuttlesTab); }
   });
 
   const scModeSeg = document.getElementById('scModeSeg');
@@ -6739,7 +6845,7 @@ function jumpToShuttleSchedule(routeId) {
     const b = ev.target.closest('button[data-m]');
     if (!b) return;
     scMode = b.dataset.m;
-    renderSchedulesTab(true);
+    drawerClickPaint(() => renderSchedulesTab(true));
     syncScheduleMapView(false);
     syncTopStatus();
   });
@@ -6747,9 +6853,9 @@ function jumpToShuttleSchedule(routeId) {
   const scDirSeg = document.getElementById('scDirSeg');
   if (scDirSeg) scDirSeg.addEventListener('click', ev => {
     const tb = ev.target.closest('button[data-td]');
-    if (tb) { scTrainDir = tb.dataset.td; renderSchedulesTab(false); return; }
+    if (tb) { scTrainDir = tb.dataset.td; drawerClickPaint(() => renderSchedulesTab(false)); return; }
     const sb = ev.target.closest('button[data-sd]');
-    if (sb) { scShuttleDir = sb.dataset.sd; renderSchedulesTab(true); }
+    if (sb) { scShuttleDir = sb.dataset.sd; drawerClickPaint(() => renderSchedulesTab(true)); }
   });
 
   const scChips = document.getElementById('scChipStrip');
@@ -6758,7 +6864,7 @@ function jumpToShuttleSchedule(routeId) {
     if (!b) return;
     scShuttleRoute = b.dataset.scRid;
     scGrayLine = '';
-    renderSchedulesTab(true);
+    drawerClickPaint(() => renderSchedulesTab(true));
     syncScheduleMapView(false);
   });
 
@@ -6767,7 +6873,7 @@ function jumpToShuttleSchedule(routeId) {
     const b = ev.target.closest('button[data-line]');
     if (!b) return;
     scGrayLine = b.dataset.line || '';
-    renderSchedulesTab(false);
+    drawerClickPaint(() => renderSchedulesTab(false));
   });
 
   const scBody = document.getElementById('scBody');
@@ -6779,7 +6885,7 @@ function jumpToShuttleSchedule(routeId) {
     if (!rid) return;
     scShuttleRoute = rid;
     scGrayLine = rid === 'gray' ? ln : '';
-    renderSchedulesTab(true);
+    drawerClickPaint(() => renderSchedulesTab(true));
     syncScheduleMapView(false);
   });
 })();
@@ -6936,7 +7042,7 @@ window.addEventListener('online', resumeLive);
     ms.forEach(m => m.addedNodes.forEach(n => {
       if (n.nodeType === 1 && n.classList.contains('sh-pick-pop')) bind(n);
     }));
-  }).observe(document.body, { childList: true, subtree: true });
+  }).observe(map.getContainer(), { childList: true });
 })();
 
 </script>
