@@ -5316,6 +5316,50 @@ function gridSetText(id, text) {
   const el = document.getElementById(id);
   if (el && el.textContent !== text) el.textContent = text;
 }
+// ==== V8.6.6: drawer DOM stability while a finger is on a drawer ====
+// Replacing the innerHTML of a list while iOS Safari is tracking a touch or a scroll on it
+// throws away the element under the finger and ends that scroll. Drawer writes therefore
+// (1) skip the write when the markup is unchanged, and (2) while a touch is active on a drawer
+// or a drawer is still scrolling (momentum), keep the newest markup and apply it once the
+// finger is up and scrolling has settled. The short grace after touchend lets the tap's click
+// handler run first on the original nodes.
+const drawerHtmlMemo = new WeakMap();
+const drawerHtmlPending = new Map();
+let drawerTouches = 0;
+let drawerTouchEndedAt = -1e9;
+let drawerScrolledAt = -1e9;
+let drawerFlushTimer = 0;
+const DRAWER_SCROLL_SETTLE_MS = 160;
+const DRAWER_TAP_GRACE_MS = 60;
+function drawerTouchBusy() {
+  const now = performance.now();
+  return drawerTouches > 0 || now - drawerScrolledAt < DRAWER_SCROLL_SETTLE_MS || now - drawerTouchEndedAt < DRAWER_TAP_GRACE_MS;
+}
+function drawerWrite(el, html) {
+  drawerHtmlMemo.set(el, html);
+  el.innerHTML = html;
+}
+function setDrawerHtml(el, html) {
+  if (!el) return;
+  if (drawerHtmlPending.has(el)) { drawerHtmlPending.set(el, html); scheduleDrawerFlush(); return; }
+  if (drawerHtmlMemo.get(el) === html) return;
+  if (drawerTouchBusy()) { drawerHtmlPending.set(el, html); scheduleDrawerFlush(); return; }
+  drawerWrite(el, html);
+}
+function flushDrawerHtml() {
+  drawerFlushTimer = 0;
+  if (!drawerHtmlPending.size) return;
+  if (drawerTouchBusy()) { scheduleDrawerFlush(); return; }
+  const items = [...drawerHtmlPending];
+  drawerHtmlPending.clear();
+  items.forEach(([el, html]) => { if (drawerHtmlMemo.get(el) !== html) drawerWrite(el, html); });
+}
+function scheduleDrawerFlush() {
+  if (drawerFlushTimer) clearTimeout(drawerFlushTimer);
+  const now = performance.now();
+  const wait = Math.max(DRAWER_TAP_GRACE_MS, DRAWER_SCROLL_SETTLE_MS - (now - drawerScrolledAt), 16);
+  drawerFlushTimer = setTimeout(flushDrawerHtml, drawerTouches > 0 ? DRAWER_SCROLL_SETTLE_MS : wait);
+}
 function renderRail() {
   const wrap = document.getElementById('gridwrap');
   if (!wrap) return;
@@ -5356,12 +5400,12 @@ function renderRail() {
   if (cols && cols.length && cols.length < 4 && html === gridWideMiss) html = gridTableHtml(cols, west, true) + gridLostHtml((gridModelCache || {}).lost);
   const foot = document.getElementById('pFoot');
   if (foot) foot.style.display = (cols && cols.length) ? '' : 'none';
-  if (html !== gridHtmlKey) { wrap.innerHTML = html; gridHtmlKey = html; }
+  if (html !== gridHtmlKey) { setDrawerHtml(wrap, html); gridHtmlKey = html; }
   // Long late counts ("123 min late") switch to the compact "+123 min" when the header would not fit.
   if (cols && cols.length && cols.length < 4 && wrap.offsetWidth && !gridFits(wrap)) {
     gridWideMiss = html;
     const compactHtml = gridTableHtml(cols, west, true) + gridLostHtml((gridModelCache || {}).lost);
-    if (compactHtml !== html) { wrap.innerHTML = compactHtml; gridHtmlKey = compactHtml; }
+    if (compactHtml !== html) { setDrawerHtml(wrap, compactHtml); gridHtmlKey = compactHtml; }
   }
   uiLegendSync();
   // Keep an open timetable drawer's Live / Next badges current.
@@ -6244,7 +6288,7 @@ function renderShuttlesTab() {
   const all8 = document.getElementById('shShowAll');
   if (all8) all8.hidden = !shuttleFocus;
   const liveShuttles = (window._shuttles || []).filter(x => !x.anchor);
-  cardsEl.innerHTML = shList.map(s => {
+  setDrawerHtml(cardsEl, shList.map(s => {
     const liveHit = liveShuttles.find(x => shuttleOnRoute(x, s.id));
     const runs = isAm ? s.am : s.pm;
     const run = runs.find(r => r.train === (wave ? wave.id : nxt.id)) || runs[0];
@@ -6264,7 +6308,7 @@ function renderShuttlesTab() {
       '</button>' +
       '<button type="button" class="sh-sched-pill" data-sh-sched="' + gridEsc(s.id) + '" aria-label="View ' + gridEsc(s.name) + ' shuttle schedule">Schedule ›</button>' +
     '</div>';
-  }).join('');
+  }).join(''));
 }
 
 // ---- S1 + S4 (AB5 B): Unified Schedules Tab (Trains 4-train grid + Shuttles train-paired & @container 8x4 matrix) ----
@@ -6494,14 +6538,14 @@ function renderSchedulesTab(autoScroll) {
 
   if (scMode === 'trains') {
     const dir = scTrainDirNow();
-    dirSeg.innerHTML =
+    setDrawerHtml(dirSeg,
       '<button type="button" data-td="wb" aria-pressed="' + (dir === 'wb' ? 'true' : 'false') + '">Westbound · to San Jose</button>' +
-      '<button type="button" data-td="eb" aria-pressed="' + (dir === 'eb' ? 'true' : 'false') + '">Eastbound · to Stockton</button>';
+      '<button type="button" data-td="eb" aria-pressed="' + (dir === 'eb' ? 'true' : 'false') + '">Eastbound · to Stockton</button>');
     chipStrip.hidden = true;
     graySub.hidden = true;
     if (nextNote) nextNote.textContent = 'ACE Train Schedule · Weekday';
     body.className = 'sc-body';
-    body.innerHTML = schedGridHtml(dir === 'wb');
+    setDrawerHtml(body, schedGridHtml(dir === 'wb'));
     return;
   }
 
@@ -6509,9 +6553,9 @@ function renderSchedulesTab(autoScroll) {
   const isAm = sDir === 'am';
   const nxt = nextTrainForDir(isAm);
   const nextWaveId = (shuttleWaveState(isAm).wave || {}).id || '';
-  dirSeg.innerHTML =
+  setDrawerHtml(dirSeg,
     '<button type="button" data-sd="am" aria-pressed="' + (isAm ? 'true' : 'false') + '">AM · From train (WB)</button>' +
-    '<button type="button" data-sd="pm" aria-pressed="' + (!isAm ? 'true' : 'false') + '">PM · To train (EB)</button>';
+    '<button type="button" data-sd="pm" aria-pressed="' + (!isAm ? 'true' : 'false') + '">PM · To train (EB)</button>');
 
   chipStrip.hidden = false;
   const shList = ACE_EMBEDDED_SCHEDULES.shuttles || [];
@@ -6521,7 +6565,7 @@ function renderSchedulesTab(autoScroll) {
       '<span class="swatch-dot' + (s.outline ? ' swatch-outline' : '') + '" style="background:' + gridEsc(s.color) + '"></span>' +
       gridEsc(s.name) + '</button>';
   });
-  chipStrip.innerHTML = ch;
+  setDrawerHtml(chipStrip, ch);
 
   graySub.hidden = scShuttleRoute !== 'gray';
   if (!graySub.hidden) {
@@ -6538,10 +6582,10 @@ function renderSchedulesTab(autoScroll) {
 
   if (scShuttleRoute === 'all') {
     body.className = 'sc-body sc-has-matrix';
-    body.innerHTML = shuttleWaveCardHtml(isAm, nextWaveId) + shuttleScheduleMatrixHtml(isAm, nextWaveId) + shuttleScheduleTrainGroupedHtml(isAm, nextWaveId);
+    setDrawerHtml(body, shuttleWaveCardHtml(isAm, nextWaveId) + shuttleScheduleMatrixHtml(isAm, nextWaveId) + shuttleScheduleTrainGroupedHtml(isAm, nextWaveId));
   } else {
     body.className = 'sc-body';
-    body.innerHTML = shuttleScheduleSingleRouteHtml(scShuttleRoute, isAm, nextWaveId);
+    setDrawerHtml(body, shuttleScheduleSingleRouteHtml(scShuttleRoute, isAm, nextWaveId));
   }
 
 }
@@ -6784,67 +6828,115 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('focus', resumeLive);
 window.addEventListener('pageshow', ev => { if (ev.persisted || !_tickTimer) startUnifiedLoops(); resumeLive(); });
 window.addEventListener('online', resumeLive);
-// ==== V8.6.5: touch boundary guard for iOS Safari ====
-// overscroll-behavior alone does not stop Safari pull-to-refresh when a drag starts on a
-// non-scrolling surface (drawer header, tab bar, top bar) or pulls down at scrollTop 0.
-// This non-passive touchmove guard cancels only those boundary drags. Taps are never
-// cancelled (touchstart is untouched), in-bounds native scrolling is left alone, and
-// touches that start on the map are ignored so pan and pinch keep working.
+// ==== V8.6.6: scoped touch boundary guard for iOS Safari ====
+// Same job as before: a drag that the drawer cannot use (non-scrolling header, tab bar, top
+// bar, pull down at scrollTop 0, push up at the bottom, list that fits) must not reach the
+// document root, start pull-to-refresh or move the map.
+// Changes from V8.6.5:
+// - No document-level non-passive touchmove. Listeners sit on the overlay roots only
+//   (#rail, #sheet, header, banners, .skip-link, and .sh-pick-pop when it opens), never on
+//   document or #map, so map gestures and the rest of the page stay fully native.
+// - Vertical scrollers never lock an axis. A slightly diagonal swipe scrolls natively;
+//   preventDefault() runs only for a boundary drag: pulling down at the top, pushing up at
+//   the bottom, or any drag on a list that does not overflow.
+// - Direction is incremental (lastY), and a pull down at the top is cancelled only after the
+//   finger is SLOP px below where the gesture started, so a small downward jitter followed by
+//   an upward swipe is never cancelled.
+// - Scroll containers are found by explicit selector and scrollHeight/clientHeight, with no
+//   getComputedStyle walk.
 (function installTouchScrollGuard() {
-  const OVERLAYS = '#rail, #sheet, header, #gpsBanner, #opsBanner, #tileOfflinePill, .sh-pick-pop, .skip-link';
-  const SLOP = 6;
+  const ROOTS = '#rail, #sheet, header, #gpsBanner, #opsBanner, #tileOfflinePill, .skip-link';
+  const SCROLLERS = '.sh-scroll, .sh-cards, .grid-scroll, .sc-scroll, .sc-body, .gridwrap, .sc-matrix-wrap, .chip-strip, .sh-pick-pop, .sheet, .lg-body, .rail';
+  const TOUCH_ROOTS = '#rail, #sheet, .sh-pick-pop';
+  const SLOP = 8;
   let g = null;
-  const scrollable = (el, axis) => {
-    const cs = getComputedStyle(el);
-    const ov = axis === 'y' ? cs.overflowY : cs.overflowX;
-    if (ov !== 'auto' && ov !== 'scroll') return false;
-    return axis === 'y' ? el.scrollHeight > el.clientHeight + 1 : el.scrollWidth > el.clientWidth + 1;
-  };
-  // Nearest scrollable ancestor (inclusive) up to and including the overlay root.
-  function scrollerFor(target, root, axis) {
+  const scrollsY = el => el.scrollHeight > el.clientHeight + 1;
+  const scrollsX = el => el.scrollWidth > el.clientWidth + 1;
+  // Nearest scroll container (overflowing or not) between the touch target and the overlay root.
+  function containerFor(target, root) {
+    let fit = null;
     for (let el = target; el && el.nodeType === 1; el = el.parentElement) {
-      if (scrollable(el, axis)) return el;
+      if (el.matches(SCROLLERS)) {
+        if (scrollsY(el) || scrollsX(el)) return el;
+        if (!fit && el.clientHeight > 0) fit = el;
+      }
       if (el === root) break;
     }
-    return null;
+    return fit;
   }
-  document.addEventListener('touchstart', ev => {
+  function onStart(ev) {
     g = null;
     if (ev.touches.length !== 1) return;
     const t = ev.target;
     if (!(t instanceof Element)) return;
-    const root = t.closest(OVERLAYS);
-    if (!root) return;
-    const mapEl = document.getElementById('map');
-    if (mapEl && mapEl.contains(t) && !root.classList.contains('sh-pick-pop')) return;
+    const root = ev.currentTarget;
     const p = ev.touches[0];
-    g = { root, target: t, x0: p.clientX, y0: p.clientY, axis: null,
-          sy: scrollerFor(t, root, 'y'), sx: scrollerFor(t, root, 'x') };
-  }, { passive: true, capture: true });
-  document.addEventListener('touchmove', ev => {
+    g = { c: containerFor(t, root), x0: p.clientX, y0: p.clientY, lastX: p.clientX, lastY: p.clientY };
+  }
+  function onMove(ev) {
     if (!g || ev.touches.length !== 1 || !ev.cancelable) return;
     const p = ev.touches[0];
-    const dx = p.clientX - g.x0, dy = p.clientY - g.y0;
-    if (!g.axis) {
-      if (Math.abs(dx) < SLOP && Math.abs(dy) < SLOP) return;
-      g.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
-    }
-    let block;
-    if (g.axis === 'y') {
-      const s = g.sy;
-      if (!s) block = true;
-      else if (dy > 0) block = s.scrollTop <= 0;                                   // pulling down at the top
-      else block = s.scrollTop + s.clientHeight >= s.scrollHeight - 1;            // pushing up at the bottom
+    const dx = p.clientX - g.lastX, dy = p.clientY - g.lastY;
+    g.lastX = p.clientX; g.lastY = p.clientY;
+    const c = g.c;
+    let block = false;
+    if (!c) {
+      block = true;                                                   // non-scrolling chrome
+    } else if (scrollsY(c)) {
+      const atTop = c.scrollTop <= 0;
+      const atBottom = c.scrollTop + c.clientHeight >= c.scrollHeight - 1;
+      if (!scrollsX(c) && Math.abs(dx) > 2 * Math.abs(dy) && Math.abs(p.clientY - g.y0) <= SLOP) block = true;
+      // Clearly sideways drag that has not moved vertically: nothing to scroll vertically.
+      // A diagonal swipe that is also moving up or down is never cancelled here.
+      else if (dy > 0 && atTop) block = p.clientY - g.y0 > SLOP;     // pull down at the top
+      else if (dy < 0 && atBottom) block = true;                      // push up at the bottom
+      // in-bounds vertical or diagonal movement: native scroll, never cancelled
+    } else if (scrollsX(c)) {
+      if (Math.abs(dx) > Math.abs(dy)) {
+        block = dx > 0 ? c.scrollLeft <= 0 : c.scrollLeft + c.clientWidth >= c.scrollWidth - 1;
+      } else {
+        block = true;                                                 // vertical drag on a horizontal-only strip
+      }
     } else {
-      const s = g.sx;
-      if (s) block = dx > 0 ? s.scrollLeft <= 0 : s.scrollLeft + s.clientWidth >= s.scrollWidth - 1;
-      else block = true;                                                         // sideways drag with no horizontal scroller
+      block = true;                                                   // list that fits: no scroll to give
     }
     if (block) ev.preventDefault();
-  }, { passive: false, capture: true });
-  const end = () => { g = null; };
-  document.addEventListener('touchend', end, { passive: true, capture: true });
-  document.addEventListener('touchcancel', end, { passive: true, capture: true });
+  }
+  const onEnd = () => { g = null; };
+  function bind(el) {
+    if (!el || el._touchGuardBound) return;
+    el._touchGuardBound = true;
+    el.addEventListener('touchstart', onStart, { passive: true });
+    el.addEventListener('touchmove', onMove, { passive: false });
+    el.addEventListener('touchend', onEnd, { passive: true });
+    el.addEventListener('touchcancel', onEnd, { passive: true });
+  }
+  document.querySelectorAll(ROOTS).forEach(bind);
+  document.querySelectorAll('.sh-pick-pop').forEach(bind);
+
+  // Drawer touch/scroll activity for setDrawerHtml(): passive listeners only.
+  const inDrawer = t => t instanceof Element && !!t.closest(TOUCH_ROOTS);
+  document.addEventListener('touchstart', ev => { if (inDrawer(ev.target)) drawerTouches++; }, { passive: true, capture: true });
+  const touchDone = ev => {
+    if (!inDrawer(ev.target)) return;
+    drawerTouches = Math.max(0, drawerTouches - 1);
+    drawerTouchEndedAt = performance.now();
+    if (drawerHtmlPending.size) scheduleDrawerFlush();
+  };
+  document.addEventListener('touchend', touchDone, { passive: true, capture: true });
+  document.addEventListener('touchcancel', touchDone, { passive: true, capture: true });
+  document.addEventListener('scroll', ev => {
+    const t = ev.target;
+    if (!(t instanceof Element) || !t.closest(TOUCH_ROOTS)) return;
+    drawerScrolledAt = performance.now();
+    if (drawerHtmlPending.size) scheduleDrawerFlush();
+  }, { passive: true, capture: true });
+  // The overlapping-route chooser is created on demand inside the map container.
+  new MutationObserver(ms => {
+    ms.forEach(m => m.addedNodes.forEach(n => {
+      if (n.nodeType === 1 && n.classList.contains('sh-pick-pop')) bind(n);
+    }));
+  }).observe(document.body, { childList: true, subtree: true });
 })();
 
 </script>
