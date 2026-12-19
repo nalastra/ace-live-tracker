@@ -855,6 +855,7 @@ if (window.matchMedia) Object.keys(UI_MODE_MQ).forEach(k => {
     box-shadow:none;
   }
   .rail-handle-wrap, .rail-handle { display:none; }
+  .rail-collapse { display:none; }
   .rail-kicker {
     font-size:10px; font-weight:700; letter-spacing:.08em;
     text-transform:uppercase; color:var(--ace); margin:0 0 8px;
@@ -1821,17 +1822,44 @@ if (window.matchMedia) Object.keys(UI_MODE_MQ).forEach(k => {
   }
   :where(html[data-ui="sheet"]) body:not(.rail-open) .rail > .rail-views { display: flex !important; }
   :where(html[data-ui="sheet"]) body.rail-open .rail { max-height: calc(100dvh - var(--topbar-b, 62px) - var(--tabbar-h) - env(safe-area-inset-bottom) - 6px) !important; overflow: hidden !important; }
-  /* Collapsed Trains tab on phone: show Next Departures twin-tile strip, keep ~56% unobstructed map! */
+  /* V8.5.1: collapsed Trains tab on phone = compact "Live trains" handle just above the tab bar,
+     so the map stays clean and full height. Tapping the handle expands the live train grid. */
   :where(html[data-ui="sheet"]) body[data-tab="trains"]:not(.rail-open) .rail {
     height: auto !important;
+    left: auto !important; right: 10px !important; width: auto !important;
+    bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 8px) !important;
+    background: transparent !important; box-shadow: none !important; border-radius: 0 !important;
+    width: auto !important; overflow: visible !important; align-items: flex-end !important;
   }
+  /* .rail-views is an inline-size container, so it cannot size to its content: give it room and right-align the pill */
+  :where(html[data-ui="sheet"]) body[data-tab="trains"]:not(.rail-open) .rail > .rail-views,
+  :where(html[data-ui="sheet"]) body[data-tab="trains"]:not(.rail-open) #paneTrains {
+    overflow: visible !important; width: min(240px, calc(100vw - 20px)) !important; align-items: flex-end !important;
+  }
+  :where(html[data-ui="sheet"]) body[data-tab="trains"]:not(.rail-open) .rail-handle-wrap { width: auto !important; }
   :where(html[data-ui="sheet"]) body[data-tab="trains"]:not(.rail-open) #gridPanel { display: none !important; }
-  :where(html[data-ui="sheet"]) body[data-tab="trains"]:not(.rail-open) #nextDepStrip { display: block !important; }
+  :where(html[data-ui="sheet"]) body[data-tab="trains"]:not(.rail-open) .rail-handle-wrap { display: block !important; }
+  :where(html[data-ui="sheet"]) body[data-tab="trains"]:not(.rail-open) .rail-handle {
+    display: inline-flex; flex-direction: row; align-items: center; justify-content: center; gap: 6px;
+    width: auto; min-height: 44px; padding: 0 16px; border-radius: 999px;
+    background: #fff; border: 1px solid rgba(27,42,74,0.16);
+    box-shadow: 0 4px 14px rgba(27,42,74,0.18);
+  }
+  :where(html[data-ui="sheet"]) body[data-tab="trains"]:not(.rail-open) .rail-handle .grip,
+  :where(html[data-ui="sheet"]) body[data-tab="trains"]:not(.rail-open) .rail-handle-row .hsum { display: none; }
+  :where(html[data-ui="sheet"]) body[data-tab="trains"]:not(.rail-open) .rail-handle-row .hchev { transform: rotate(180deg); }
   :where(html[data-ui="sheet"]) body[data-tab="trains"].rail-open .rail {
     top: calc(var(--topbar-b, 62px) + 6px) !important; height: auto !important;
   }
-  :where(html[data-ui="sheet"]) body[data-tab="trains"].rail-open #nextDepStrip { display: none !important; }
   :where(html[data-ui="sheet"]) body[data-tab="trains"].rail-open #gridPanel { display: flex !important; }
+  /* V8.5.1: visible collapse control on the open Trains sheet */
+  :where(html[data-ui="sheet"]) body[data-tab="trains"].rail-open .rail-collapse {
+    display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+    position: absolute; top: 6px; right: 8px; z-index: 2;
+    min-width: 44px; min-height: 44px; padding: 0 12px; border-radius: 999px;
+    border: 1px solid rgba(27,42,74,0.16); background: #fff; color: var(--navy);
+    font: inherit; font-size: 0.8125rem; font-weight: 800; cursor: pointer;
+  }
   /* Shuttles tab on phone: ~44% live map on top, ~56% chips + route cards below */
   :where(html[data-ui="sheet"]) body[data-tab="shuttles"] .rail {
     height: min(56dvh, calc(100dvh - var(--topbar-b, 62px) - var(--tabbar-h) - 165px)) !important;
@@ -1863,11 +1891,7 @@ if (window.matchMedia) Object.keys(UI_MODE_MQ).forEach(k => {
     padding: 2px 6px max(2px, env(safe-area-inset-bottom));
   }
   :where(html[data-ui="land"]) .rail-handle-wrap { display: none !important; }
-  :where(html[data-ui="land"]) #nextDepStrip { display: block !important; border-bottom: 1px solid rgba(27,42,74,0.1); }
   :where(html[data-ui="land"]) body[data-tab="trains"] #gridPanel { display: flex !important; }
-  :where(html[data-ui="land"]) .nd-tiles { grid-template-columns: 1fr !important; gap: 6px !important; }
-  :where(html[data-ui="land"]) .nd-tile { display: flex !important; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px !important; }
-  :where(html[data-ui="land"]) .nd-tile .nd-cd { font-size: 1.25rem !important; margin: 0 !important; }
 
   /* ---- Mode: fold (Unfolded foldables 680-900px: iPhone Duo 740x860, Z Fold 717x829, Pixel Fold 841x701) ---- */
   :where(html[data-ui="fold"]) {
@@ -1904,7 +1928,7 @@ if (window.matchMedia) Object.keys(UI_MODE_MQ).forEach(k => {
     padding: max(8px, env(safe-area-inset-top)) 8px 6px;
   }
   :where(html[data-ui="fold"]) .tab-btn { flex-direction: row; gap: 6px; font-size: 0.8125rem; }
-  :where(html[data-ui="fold"]) .rail-handle-wrap, :where(html[data-ui="fold"]) #nextDepStrip { display: none !important; }
+  :where(html[data-ui="fold"]) .rail-handle-wrap { display: none !important; }
   :where(html[data-ui="fold"]) .sheet {
     left: 10px !important; right: auto !important;
     max-width: calc(50% - var(--hinge-gutter) / 2 - 20px) !important;
@@ -1943,7 +1967,7 @@ if (window.matchMedia) Object.keys(UI_MODE_MQ).forEach(k => {
     padding: 10px 10px 8px;
   }
   :where(html[data-ui="desk"]) .tab-btn { flex-direction: row; gap: 6px; font-size: 0.875rem; }
-  :where(html[data-ui="desk"]) .rail-handle-wrap, :where(html[data-ui="desk"]) #nextDepStrip { display: none !important; }
+  :where(html[data-ui="desk"]) .rail-handle-wrap { display: none !important; }
   :where(html[data-ui="desk"]) .sheet { max-width: calc(100% - var(--rail-w) - 28px) !important; }
   .hinge-gutter { display: none; }
 
@@ -1953,53 +1977,6 @@ if (window.matchMedia) Object.keys(UI_MODE_MQ).forEach(k => {
     flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column;
   }
 
-  /* ---- S3 + U1 (AB6 Variant A): Equal-weight Next Departures Twin-Tile Strip ---- */
-  .nd-strip {
-    padding: 10px 12px 10px; background: #fff; border-radius: 16px 16px 0 0;
-  }
-  .nd-head {
-    display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px;
-  }
-  .nd-kicker {
-    font-size: 0.75rem; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted);
-  }
-  .nd-seeall {
-    white-space: nowrap; flex: none;
-    appearance: none; border: 0; background: transparent; color: var(--ace-dark);
-    font-size: 0.8125rem; font-weight: 800; cursor: pointer; padding: 6px 8px;
-    min-height: 44px; margin: -12px -8px -12px 0; display: inline-flex; align-items: center;
-  }
-  .nd-tiles {
-    display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
-  }
-  .nd-tile {
-    appearance: none; text-align: left; cursor: pointer;
-    background: #FAF9FB; border: 1px solid rgba(27,42,74,0.12); border-left: 4px solid var(--ace);
-    border-radius: 12px; padding: 9px 10px; min-height: 92px;
-    display: flex; flex-direction: column; justify-content: space-between; gap: 2px;
-  }
-  .nd-tile:hover { background: #F4EEF7; }
-  .nd-tile-tag {
-    font-size: 0.75rem; font-weight: 800; letter-spacing: 0.03em; text-transform: uppercase;
-    color: var(--muted); display: flex; align-items: center; gap: 5px; white-space: nowrap;
-    overflow: hidden; text-overflow: ellipsis;
-  }
-  .nd-tile-main {
-    font-size: 0.8125rem; font-weight: 700; color: var(--navy);
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  }
-  .nd-cd {
-    font-size: 1.5rem; font-weight: 800; line-height: 1.1; color: var(--ace-dark);
-    font-variant-numeric: tabular-nums; margin: 2px 0;
-  }
-  .nd-sub {
-    font-size: 0.75rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  }
-  /* Auto-stack twin tiles into 2 equal rows if container is very narrow or text zoomed */
-  @container rail (max-width: 295px) {
-    .nd-tiles { grid-template-columns: 1fr; }
-  }
-
   /* ---- S2 + D5 (AB3 B + AB7 A): First-Class Shuttles Tab ---- */
   .sh-pane { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; background: #fff; }
   .sh-head {
@@ -2007,6 +1984,8 @@ if (window.matchMedia) Object.keys(UI_MODE_MQ).forEach(k => {
   }
   .sh-title-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
   .sh-title-row h2 { margin: 0; font-size: 1rem; font-weight: 800; color: var(--navy); }
+  .sh-head-actions { display: flex; align-items: center; gap: 6px; flex: none; }
+  .sh-pins-btn[aria-pressed="false"] { background: #fff; color: var(--navy); border-color: rgba(27,42,74,0.22); }
   .sh-zoom-btn {
     appearance: none; border: 1px solid rgba(119,41,125,0.24); background: #F7EFF9; color: var(--ace-dark);
     font-size: 0.75rem; font-weight: 700; border-radius: 999px; padding: 0 12px; min-height: 44px; cursor: pointer;
@@ -2251,7 +2230,7 @@ if (window.matchMedia) Object.keys(UI_MODE_MQ).forEach(k => {
     <div id="mapFallback" class="map-fallback" role="region" aria-label="Map status">
       <div class="map-fallback-card">
         <h3>Map unavailable offline</h3>
-        <p>Live train schedules, Next Departures, and all 8 Great America shuttle timetables are embedded and ready below.</p>
+        <p>Live train schedules and all 8 Great America shuttle timetables are embedded and ready below.</p>
       </div>
     </div>
   </div>
@@ -2282,13 +2261,13 @@ if (window.matchMedia) Object.keys(UI_MODE_MQ).forEach(k => {
           <button type="button" class="rail-handle" id="railHandle" aria-expanded="false" aria-controls="rail">
             <span class="grip" aria-hidden="true"></span>
             <span class="rail-handle-row">
-              <span class="htitle">All stations</span>
+              <span class="htitle" id="railHandleTitle">All stations</span>
               <span class="hsum" id="railHandleSum"></span>
               <span class="hchev" aria-hidden="true">▾</span>
             </span>
           </button>
         </div>
-        <section class="nd-strip" id="nextDepStrip" aria-label="Next departures at Great America"></section>
+        <button type="button" class="rail-collapse" id="railCollapse" aria-label="Collapse live trains list" aria-controls="gridPanel">Hide ▾</button>
         <section class="panel" id="gridPanel" aria-labelledby="pTitle">
           <div class="p-head">
             <div class="p-kicker" id="pKicker">ACE weekday trains</div>
@@ -2316,7 +2295,10 @@ if (window.matchMedia) Object.keys(UI_MODE_MQ).forEach(k => {
           <div class="sh-head">
             <div class="sh-title-row">
               <h2>Great America Shuttles</h2>
-              <button type="button" class="sh-zoom-btn" id="shZoomGa">Great America</button>
+              <div class="sh-head-actions">
+                <button type="button" class="sh-zoom-btn sh-pins-btn" id="shMapPins" aria-pressed="true" aria-label="Show shuttles on map">Map pins: On</button>
+                <button type="button" class="sh-zoom-btn" id="shZoomGa">Great America</button>
+              </div>
             </div>
             <div class="chip-strip" id="shChipStrip" role="group" aria-label="Filter shuttle route"></div>
           </div>
@@ -2662,9 +2644,15 @@ function stopTipOpen() { return !!(stopTip.tip && map.hasLayer(stopTip.tip)); }
 })();
 
 let shuttlesOn = false;
+let shuttleMapPins = true;   // V8.5.1: in-tab "Map pins" toggle (Shuttles tab only)
+// V8.5.1: shuttle lines, stops and dots exist on the map only while the Shuttles tab is
+// active and the user has not turned map pins off. body[data-tab] is the tab source of truth.
+function shuttlesShownOnMap() {
+  return shuttlesOn && shuttleMapPins && document.body.dataset.tab === 'shuttles';
+}
 function syncShuttles() {
   const z = map.getZoom();
-  const showLines = shuttlesOn && (z >= SHUTTLE_MIN_ZOOM || !!shuttleFocus);
+  const showLines = shuttlesShownOnMap() && (z >= SHUTTLE_MIN_ZOOM || !!shuttleFocus);
   if (showLines) {
     if (!map.hasLayer(shuttleLayer)) shuttleLayer.addTo(map);
     applyShuttleFocus();
@@ -2894,11 +2882,11 @@ function syncShuttleMenu() {
       cur.append(sw, document.createTextNode(meta.name));
     }
   }
-  const open = shuttlesOn && shuttleMenuOpen;
+  const open = shuttlesShownOnMap() && shuttleMenuOpen;
   legend.classList.toggle('hidden', !open);
   const btn = document.getElementById('shuttleRoutes');
   if (btn) {
-    btn.hidden = !shuttlesOn;
+    btn.hidden = !shuttlesShownOnMap();
     btn.setAttribute('aria-expanded', open ? 'true' : 'false');
     btn.classList.toggle('filtered', !!meta);
   }
@@ -3204,7 +3192,7 @@ function paintShuttleDots(list) {
 }
 function tickShuttles() {
   try {
-    if (!shuttlesOn) {
+    if (!shuttlesShownOnMap()) {
       paintShuttleDots([]);
       if (shuttleDotLayer._map) map.removeLayer(shuttleDotLayer);
       return;
@@ -3222,6 +3210,13 @@ function tickShuttles() {
   } catch (err) {
     console.error('shuttle tick', err);
   }
+}
+
+function syncShuttlePinsBtn() {
+  const b = document.getElementById('shMapPins');
+  if (!b) return;
+  b.setAttribute('aria-pressed', shuttleMapPins ? 'true' : 'false');
+  b.textContent = shuttleMapPins ? 'Map pins: On' : 'Map pins: Off';
 }
 
 function setShuttlesActive(on) {
@@ -3715,32 +3710,43 @@ function setTarget(t, lat, lng) {
 function liveTrain(id) {
   return (window._trains || []).find(x => x.id === id);
 }
+// V8.5.1: an existing train marker keeps its DOM node. setIcon() is not called on ticks;
+// state classes and the label text are updated in place, so dots and ID badges never
+// unmount (which dropped their label placement classes and made them blink every second).
+function syncMarkerDom(mk, t) {
+  const el = mk.getElement();
+  const w = el && el.querySelector('.train-wrap');
+  if (!w) return;
+  w.classList.toggle('selected', selected === t.id);
+  w.classList.toggle('stale', isStale(t));
+  w.classList.toggle('stale-gps', gpsPaused && !t.scheduled);
+  w.classList.toggle('special', !!(t.special || isSpecialId(t.id)));
+  w.classList.toggle('sched', !!t.scheduled);
+  const lab = w.querySelector('.train-label');
+  const txt = publicLabel(t);
+  if (lab && lab.textContent !== txt) { lab.textContent = txt; scheduleLabels(); }
+}
 function upsertMarker(t, latlng) {
   const m = motion[t.id] || (motion[t.id] = {});
-  const bindClick = (mk) => {
-    mk.off('click');
-    mk.on('click', () => {
-      const live = liveTrain(t.id) || t;
-      showSheet(live);
-      drawFleet(window._trains || []);
-      upsertMarker(live, mk.getLatLng());
-    });
-  };
   if (m.marker) {
-    m.marker.setIcon(L.divIcon({ className: '', html: markerHtml(t), iconSize: [0,0], iconAnchor: [0,0] }));
-    bindClick(m.marker);
+    syncMarkerDom(m.marker, t);
     return m.marker;
   }
   const mk = L.marker(latlng, {
     icon: L.divIcon({ className: '', html: markerHtml(t), iconSize: [0,0], iconAnchor: [0,0] }),
     zIndexOffset: 600
   });
-  bindClick(mk);
+  mk.on('click', () => {
+    const live = liveTrain(t.id) || t;
+    showSheet(live);
+    drawFleet(window._trains || []);
+    upsertMarker(live, mk.getLatLng());
+  });
   mk.addTo(trainLayer);
   m.marker = mk;
   return mk;
 }
-// Marker icons are rebuilt on each draw and move each tick, so labels are placed again
+// Markers move each tick and their label text can change, so labels are placed again
 // right after (once per frame).
 let labelRaf = 0;
 function scheduleLabels() {
@@ -4816,7 +4822,6 @@ function renderRail() {
   }
   uiLegendSync();
   // Keep an open timetable drawer's Live / Next badges current.
-  if (typeof renderNextDepStrip === 'function') renderNextDepStrip();
   if (activeTab === 'schedules' && typeof renderSchedulesTab === 'function') renderSchedulesTab();
 }
 // v8.1 pill: trains with live GPS (lost trains collapsed to a note are not counted);
@@ -5084,7 +5089,8 @@ function placeTrainLabels() {
   const mr = mapEl.getBoundingClientRect();
   const covers = ['header .topbar', '#rail', '#sheet.show', '.leaflet-top.leaflet-left', '#opsBanner.on']
     .map(s => uiVisibleRect(document.querySelector(s))).filter(Boolean);
-  const view = { left: mr.left + 2, top: mr.top + 2, right: mr.right - 2, bottom: mr.bottom - 2 };
+  // V8.5.1: keep labels >= 8 px (4 px minimum) inside every map edge.
+  const view = { left: mr.left + 4, top: mr.top + 4, right: mr.right - 4, bottom: mr.bottom - 4 };
   const obst = [];
   document.querySelectorAll('.station-name').forEach(el => {
     const txt = el.firstChild;
@@ -5118,6 +5124,30 @@ function placeTrainLabels() {
     obst.push(best.r);
   });
   trainLabelsClearControls(mr);
+  trainLabelsInsideEdges(view);
+}
+// V8.5.1: final guard. A badge still crossing a map edge (e.g. ACE05 at Stockton on a narrow
+// cover screen, or a label hidden under the top bar) flips to the left of its dot when that
+// fits, otherwise to the first side that stays inside the map.
+function trainLabelsInsideEdges(view) {
+  const inside = r => r.left >= view.left && r.right <= view.right && r.top >= view.top && r.bottom <= view.bottom;
+  document.querySelectorAll('.train-wrap:not(.lbl-hide)').forEach(w => {
+    const lab = w.querySelector('.train-label');
+    if (!lab) return;
+    const r0 = lab.getBoundingClientRect();
+    if (!r0.width || inside(r0)) return;
+    const cur = ['lbl-l', 'lbl-u', 'lbl-d'].filter(c => w.classList.contains(c)).join(' ');
+    const leftFirst = r0.right > view.right ? ['lbl-l', 'lbl-l lbl-u', 'lbl-l lbl-d'] : [];
+    const order = leftFirst.concat(LABEL_OPTS.filter(o => !leftFirst.includes(o)));
+    let pick = null;
+    for (const opt of order) {
+      w.classList.remove('lbl-l', 'lbl-u', 'lbl-d');
+      opt.split(' ').filter(Boolean).forEach(c => w.classList.add(c));
+      if (inside(lab.getBoundingClientRect())) { pick = opt; break; }
+    }
+    w.classList.remove('lbl-l', 'lbl-u', 'lbl-d');
+    (pick == null ? cur : pick).split(' ').filter(Boolean).forEach(c => w.classList.add(c));
+  });
 }
 // A train label that lands on the zoom control or the attribution moves to the first free
 // side; if every side is blocked it is hidden rather than drawn over them.
@@ -5462,19 +5492,36 @@ readOps();
     }
     if (inPanel) { inPanel = false; document.body.classList.toggle('rail-open', wantOpen); }
     handle.setAttribute('aria-expanded', document.body.classList.contains('rail-open') ? 'true' : 'false');
+    syncHandleTitle();
   }
   window.uiRailSync = sync;
-  handle.onclick = () => {
+  // V8.5.1: collapsed phone Trains sheet shows a compact "Live trains" pill.
+  function syncHandleTitle(){
+    const t = document.getElementById('railHandleTitle');
+    if (!t) return;
+    const collapsed = isMobile() && document.body.dataset.tab === 'trains' && !document.body.classList.contains('rail-open');
+    t.textContent = collapsed ? 'Live trains' : 'All stations';
+    handle.setAttribute('aria-label', collapsed ? 'Show live trains' : (document.body.classList.contains('rail-open') ? 'Collapse live trains list' : 'All stations'));
+  }
+  window.uiRailHandleTitle = syncHandleTitle;
+  function setOpen(open){
     if (!isMobile()) return;
-    document.body.classList.toggle('rail-open');
+    document.body.classList.toggle('rail-open', open);
     sync();
-    setTimeout(() => { if (window.map) map.invalidateSize(); }, 80);
-  };
+    setTimeout(() => { if (window.map) map.invalidateSize(); placeTrainLabels(); }, 80);
+  }
+  handle.onclick = () => { if (isMobile()) setOpen(!document.body.classList.contains('rail-open')); };
+  const collapse = document.getElementById('railCollapse');
+  if (collapse) collapse.addEventListener('click', () => { setOpen(false); handle.focus({ preventScroll: true }); });
+  // Tap on the map outside the open Trains sheet collapses it.
+  if (window.map) map.on('click', () => {
+    if (isMobile() && document.body.dataset.tab === 'trains' && document.body.classList.contains('rail-open')) setOpen(false);
+  });
   window.addEventListener('resize', sync);
   sync();
 })();
 
-// ==== V8.5 Unified Controller: 3-Tab Shell, Next Departures (S3), Shuttles Tab (S2), Schedules Tab (S1/S4), Unified Loop (U4) ====
+// ==== V8.5 Unified Controller: 3-Tab Shell, Live trains handle (V8.5.1), Shuttles Tab (S2), Schedules Tab (S1/S4), Unified Loop (U4) ====
 window._v85Ready = true;
 let activeTab = 'trains';
 let scMode = 'shuttles';      // 'trains' | 'shuttles'
@@ -5521,53 +5568,6 @@ function nextTrainForDir(isAm) {
 }
 function routeNeedsOutline(id) {
   return id === 'yellow' || id === 'violet' || id === 'gray';
-}
-
-// ---- S3 + U1 (AB6 A): Equal-weight Next Departures Twin-Tile Strip ----
-function renderNextDepStrip() {
-  const el = document.getElementById('nextDepStrip');
-  if (!el) return;
-  const now = nowMs();
-  const pt = shuttlePacific(new Date(now));
-  const isAm = pt.sec < 12 * 3600;
-  const nxt = nextTrainForDir(isAm);
-  const trObj = (ACE_EMBEDDED_SCHEDULES.trains || []).find(t => t.id === nxt.id);
-  const dirTag = trObj && trObj.west ? 'WB' : 'EB';
-  const destShort = trObj && trObj.west ? 'San Jose' : 'Stockton';
-  const trMin = Math.round((nxt.gaSec - pt.sec) / 60);
-  const trCd = (trMin > 0 && trMin <= 180) ? (trMin + ' min') : fmtBoardClock(nxt.gaSec);
-  const trSub = (trObj && trObj.west ? 'Arrives ' : 'Departs ') + fmtClockAmPm(nxt.gaSec);
-
-  // Connecting shuttle at Great America (pick focused shuttle or Green default)
-  const shList = ACE_EMBEDDED_SCHEDULES.shuttles || [];
-  const shMeta = shList.find(s => s.id === shuttleFocus) || shList[0];
-  const runs = shMeta ? (isAm ? shMeta.am : shMeta.pm) : [];
-  const pairedRun = runs.find(r => r.train === nxt.id) || runs[0];
-  const shSec = pairedRun ? (isAm ? pairedRun.stops[0][1] : pairedRun.stops[pairedRun.stops.length - 1][1]) : nxt.gaSec + 300;
-  const shMin = Math.round((shSec - pt.sec) / 60);
-  const shCd = (shMin > 0 && shMin <= 180) ? (shMin + ' min') : fmtBoardClock(shSec);
-  const shOutline = shMeta && shMeta.outline ? ' swatch-outline' : '';
-  const shColor = shMeta ? shMeta.color : '#0E9972';
-
-  el.innerHTML =
-    '<div class="nd-head">' +
-      '<span class="nd-kicker">Next departures · Great America</span>' +
-      '<button type="button" class="nd-seeall" id="ndSeeAll">See all ›</button>' +
-    '</div>' +
-    '<div class="nd-tiles">' +
-      '<button type="button" class="nd-tile" id="ndTileTrain" style="border-left-color:var(--ace)">' +
-        '<span class="nd-tile-tag">ACE Train · ' + dirTag + '</span>' +
-        '<span class="nd-tile-main">' + gridEsc(displayId(nxt.id)) + ' → ' + gridEsc(destShort) + '</span>' +
-        '<span class="nd-cd">' + gridEsc(trCd) + '</span>' +
-        '<span class="nd-sub">' + gridEsc(trSub) + '</span>' +
-      '</button>' +
-      '<button type="button" class="nd-tile" id="ndTileShuttle" style="border-left-color:' + gridEsc(shColor) + '">' +
-        '<span class="nd-tile-tag"><span class="swatch-dot' + shOutline + '" style="background:' + gridEsc(shColor) + '"></span>' + gridEsc((shMeta ? shMeta.name : 'Green').toUpperCase()) + ' Shuttle</span>' +
-        '<span class="nd-tile-main">To ' + gridEsc(shMeta ? shMeta.area : 'N. Santa Clara') + '</span>' +
-        '<span class="nd-cd" style="color:' + (shMeta && shMeta.id === 'yellow' ? '#78350F' : gridEsc(shColor === '#BBB7DA' ? '#4C1D95' : (shColor === '#939598' ? '#374151' : shColor))) + '">' + gridEsc(shCd) + '</span>' +
-        '<span class="nd-sub">Meets ' + gridEsc(displayId(nxt.id)) + '</span>' +
-      '</button>' +
-    '</div>';
 }
 
 // ---- S2 + D5 (AB3 B + AB7 A): First-Class Shuttles Tab ----
@@ -5854,18 +5854,28 @@ function setActiveTab(tab, focusTab) {
     titleEl.textContent = tab === 'shuttles' ? 'Shuttles' : (tab === 'schedules' ? 'Schedules' : 'Live Tracker');
   }
   if (tab === 'shuttles') {
+    shuttleMapPins = true;   // entering Shuttles starts with pins shown
+    syncShuttlePinsBtn();
     setShuttlesActive(true);
+    syncShuttles();
+    tickShuttles();
     if (map.getZoom() < SHUTTLE_MIN_ZOOM && !shuttleFocus) {
       saveShuttleView();
       map.setView([37.4064, -121.9669], 13, { animate: !uiReducedMotion() });
     }
     renderShuttlesTab();
   } else if (tab === 'schedules') {
+    setShuttlesActive(false);
+    syncShuttles();
+    tickShuttles();
     renderSchedulesTab(true);
   } else {
+    setShuttlesActive(false);
+    syncShuttles();
+    tickShuttles();
     renderRail();
-    renderNextDepStrip();
   }
+  if (typeof uiRailHandleTitle === 'function') uiRailHandleTitle();
   uiReflowSoon();
 }
 
@@ -5873,17 +5883,12 @@ function jumpToShuttleSchedule(routeId) {
   scMode = 'shuttles';
   scShuttleRoute = routeId || 'all';
   scGrayLine = '';
-  if (routeId && routeId !== 'all') {
-    setShuttlesActive(true);
-    shuttleFocus = routeId;
-    syncShuttles();
-    applyShuttleFocus();
-  }
+  if (routeId && routeId !== 'all') shuttleFocus = routeId;
   setActiveTab('schedules', false);
   renderSchedulesTab(true);
 }
 
-// Bind 3-tab nav, Next Departures strip, Shuttles tab, and Schedules tab
+// Bind 3-tab nav, Shuttles tab, and Schedules tab
 (function bindV85Ui() {
   const nav = document.getElementById('primaryNav');
   if (nav) nav.addEventListener('click', ev => {
@@ -5891,17 +5896,14 @@ function jumpToShuttleSchedule(routeId) {
     if (b) setActiveTab(b.dataset.tab, false);
   });
 
-  const nd = document.getElementById('nextDepStrip');
-  if (nd) nd.addEventListener('click', ev => {
-    if (ev.target.closest('#ndSeeAll') || ev.target.closest('#ndTileTrain')) {
-      document.body.classList.add('rail-open');
-      if (typeof uiRailSync === 'function') uiRailSync();
-      renderRail();
-      return;
-    }
-    if (ev.target.closest('#ndTileShuttle')) {
-      setActiveTab('shuttles', false);
-    }
+  const pins = document.getElementById('shMapPins');
+  if (pins) pins.addEventListener('click', () => {
+    shuttleMapPins = !shuttleMapPins;
+    if (!shuttleMapPins) { clearShuttleSelection(); hideStopTip(); }
+    syncShuttlePinsBtn();
+    syncShuttles();
+    tickShuttles();
+    placeTrainLabels();
   });
 
   const shZoom = document.getElementById('shZoomGa');
@@ -6012,7 +6014,6 @@ function startUnifiedLoops() {
 // Boot sequence: instant embedded schedules first, then live poll
 buildEmbeddedGtfs();
 renderRail();
-renderNextDepStrip();
 renderShuttlesTab();
 renderSchedulesTab(false);
 refresh();
