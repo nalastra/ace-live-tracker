@@ -907,35 +907,53 @@ if (window.matchMedia) Object.keys(UI_MODE_MQ).forEach(k => {
   .leaflet-control-attribution a { pointer-events:auto; }
   .train-wrap { position:relative; width:0; height:0; }
   .train-dot {
-    position:absolute; left:-9px; top:-9px;
-    width:18px; height:18px; border-radius:50%;
-    background:var(--ace);
+    position:absolute; left:-7px; top:-7px;
+    width:14px; height:14px; border-radius:50%;
+    background:#10B981;
     border:2.5px solid #fff;
-    box-shadow:0 1px 6px rgba(27,42,74,.35);
+    box-shadow:0 0 0 2px rgba(16,185,129,.30), 0 2px 6px rgba(27,42,74,.32);
+  }
+  .train-wrap.delayed .train-dot {
+    background:#F59E0B;
+    box-shadow:0 0 0 2.5px rgba(245,158,11,.34), 0 2px 6px rgba(27,42,74,.32);
   }
   .train-label {
-    position:absolute; left:14px; top:-11px;
-    background:var(--navy); color:#fff;
-    font-size:11px; font-weight:700; letter-spacing:.02em;
-    padding:3px 7px; border-radius:7px;
+    position:absolute; left:12px; top:-13px;
+    display:inline-flex; align-items:center; gap:5px;
+    background:#162033; color:#fff;
+    font-size:11.5px; font-weight:800; letter-spacing:.015em;
+    padding:4px 9px 4px 7px; border-radius:999px;
+    border:1.5px solid rgba(255,255,255,.92);
     white-space:nowrap;
-    box-shadow:0 2px 8px rgba(27,42,74,.22);
+    font-variant-numeric:tabular-nums;
+    box-shadow:0 3px 10px rgba(15,23,42,.28);
   }
+  .train-label .tp-dot {
+    width:7px; height:7px; border-radius:50%; flex:none;
+    background:#10B981; box-shadow:0 0 0 1.5px rgba(16,185,129,.35);
+  }
+  .train-wrap.delayed .train-label .tp-dot { background:#F59E0B; box-shadow:0 0 0 1.5px rgba(245,158,11,.35); }
+  .train-wrap.stale .train-label .tp-dot, .train-wrap.stale-gps .train-label .tp-dot { background:#F59E0B; box-shadow:none; }
+  .train-wrap.sched .train-label .tp-dot { background:#E9D5FF; box-shadow:none; }
+  .train-label .tp-delay { color:#FCD34D; font-weight:800; font-size:11px; }
+  .train-label .tp-delay:empty { display:none; }
   .train-wrap.selected .train-dot {
-    width:22px; height:22px; left:-11px; top:-11px;
-    box-shadow:0 0 0 4px rgba(119,41,125,.22), 0 2px 8px rgba(27,42,74,.35);
+    width:18px; height:18px; left:-9px; top:-9px;
+    background:var(--ace);
+    box-shadow:0 0 0 4px rgba(119,41,125,.28), 0 2px 8px rgba(27,42,74,.38);
   }
-  .train-wrap.stale .train-dot { background:#9AA3B0; }
+  .train-wrap.selected .train-label { background:var(--ace); border-color:#fff; }
+  .train-wrap.stale .train-dot { background:#9AA3B0; box-shadow:0 1px 5px rgba(27,42,74,.28); }
   .train-wrap.stale .train-label { background:var(--muted); }
   .train-wrap.special .train-dot { background:#77297D; box-shadow:0 0 0 3px #E8A317, 0 1px 6px rgba(27,42,74,.35); }
-  .train-wrap.sched .train-dot { background:#fff; border-color:#77297D; }
+  .train-wrap.sched .train-dot { background:#fff; border-color:#77297D; box-shadow:0 1px 5px rgba(27,42,74,.25); }
   .train-wrap.sched .train-label { background:#5E1F66; }
   .tag-event { display:inline-block; margin-left:6px; font-size:10px; font-weight:700; letter-spacing:.04em;
     text-transform:uppercase; color:#8A5A00; background:#F8E6B0; padding:1px 6px; border-radius:6px; vertical-align:middle; }
   .station-name {
     background:transparent; border:0; box-shadow:none;
-    color:var(--navy); font-weight:650; font-size:11px;
-    text-shadow:0 1px 0 #fff, 0 0 6px #fff;
+    color:#1B2A4A; font-weight:750; font-size:11px; letter-spacing:.005em;
+    text-shadow:0 0 4px #fff, 0 0 7px #fff, 1px 0 0 #fff, -1px 0 0 #fff, 0 1px 0 #fff, 0 -1px 0 #fff;
   }
   .sheet {
     position:absolute; left:18px; right:18px; bottom:18px; z-index:var(--z-cards);
@@ -956,10 +974,17 @@ if (window.matchMedia) Object.keys(UI_MODE_MQ).forEach(k => {
   .meta .lbl { font-size:10px; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:.05em; }
   .meta .val { font-size:13.5px; font-weight:650; color:var(--navy); margin-top:1px; }
   .close {
-    position:absolute; top:10px; right:10px;
-    border:0; background:#F3F1F4; width:28px; height:28px; border-radius:50%;
-    cursor:pointer; color:var(--muted); font-size:16px; line-height:28px;
+    position:absolute; top:6px; right:6px;
+    border:0; background:#F3F1F4; width:44px; height:44px; border-radius:50%;
+    cursor:pointer; color:var(--navy); font-size:18px; line-height:44px;
+    display:inline-flex; align-items:center; justify-content:center;
   }
+  .sheet-prog { margin:6px 0 10px; padding:8px 10px; border-radius:11px; background:#F8F6FA; border:1px solid rgba(119,41,125,0.12); }
+  .sheet-prog[hidden] { display:none !important; }
+  .sheet-prog-bar { height:6px; border-radius:999px; background:#E5DFEA; overflow:hidden; margin:4px 0 6px; }
+  .sheet-prog-fill { height:100%; border-radius:999px; background:var(--ace); width:0%; transition:width .2s ease; }
+  .sheet-prog-ends { display:flex; align-items:center; justify-content:space-between; font-size:0.75rem; font-weight:700; color:var(--muted); font-variant-numeric:tabular-nums; }
+  .sheet-prog-ends b { color:var(--navy); }
   .ops-banner {
     display:none;
     position:absolute; top:78px; left:50%; transform:translateX(-50%);
@@ -1120,28 +1145,43 @@ if (window.matchMedia) Object.keys(UI_MODE_MQ).forEach(k => {
   }
   .shuttle-tip .leaflet-tooltip-content { margin:0; }
 
-  .shuttle-wrap { position:relative; width:0; height:0; }
+  .shuttle-wrap { position:relative; width:0; height:0; transition:opacity .15s ease; }
+  .shuttle-wrap.dimmed { opacity:0.15; }
+  .shuttle-hit {
+    position:absolute; left:-22px; top:-22px;
+    width:44px; height:44px; border-radius:50%;
+    display:flex; align-items:center; justify-content:center;
+    cursor:pointer; background:transparent;
+  }
   .shuttle-dot {
-    position:absolute; left:-9px; top:-9px;
-    width:18px; height:18px; border-radius:50%;
-    background:#fff;
-    border:3px solid var(--muted);
-    box-shadow:0 1px 6px rgba(27,42,74,.35);
+    width:14px; height:14px; border-radius:50%;
+    border:2.5px solid #fff;
+    box-shadow:0 1px 5px rgba(15,23,42,.38);
+    pointer-events:none;
+  }
+  .shuttle-dot.sh-outline {
+    box-shadow:0 0 0 1.5px #1B2A4A, 0 2px 6px rgba(15,23,42,.32);
   }
   .leaflet-marker-icon:focus { outline:none; }
   .leaflet-marker-icon:focus-visible .shuttle-dot { outline:2px solid var(--navy); outline-offset:2px; }
+  .shuttle-wrap.focused .shuttle-dot,
   .shuttle-wrap.selected .shuttle-dot {
-    width:22px; height:22px; left:-11px; top:-11px;
-    box-shadow:0 0 0 4px rgba(27,42,74,.16), 0 1px 6px rgba(27,42,74,.35);
+    width:18px; height:18px;
+    box-shadow:0 0 0 4px rgba(119,41,125,.24), 0 2px 8px rgba(15,23,42,.40);
   }
   .shuttle-label {
-    position:absolute; left:14px; top:-11px;
-    pointer-events:auto; cursor:pointer; /* a tap on the pill opens its own shuttle: the pill is part of the dot's marker */
-    font-size:11px; font-weight:700; letter-spacing:.01em;
-    padding:3px 7px; border-radius:7px;
+    display:none;
+    position:absolute; left:13px; top:-12px;
+    align-items:center; gap:4px;
+    pointer-events:auto; cursor:pointer;
+    font-size:11px; font-weight:800; letter-spacing:.015em;
+    padding:3px 8px; border-radius:999px;
     white-space:nowrap;
-    box-shadow:0 2px 8px rgba(27,42,74,.22);
+    border:1.5px solid rgba(255,255,255,.95);
+    box-shadow:0 3px 9px rgba(15,23,42,.26);
   }
+  .shuttle-wrap.focused .shuttle-label,
+  .shuttle-wrap.selected .shuttle-label { display:inline-flex; }
   .lg-now {
     margin:8px 0 0; padding-top:8px;
     border-top:1px solid rgba(27,42,74,.08);
@@ -1205,9 +1245,9 @@ if (window.matchMedia) Object.keys(UI_MODE_MQ).forEach(k => {
     :where(html[data-ui="sheet"]) .leaflet-bottom { bottom: calc(78px + env(safe-area-inset-bottom)); }
     :where(html[data-ui="sheet"]) body.rail-open .leaflet-bottom { bottom: calc(46vh + env(safe-area-inset-bottom)); }
     :where(html[data-ui="sheet"]) .leaflet-control-zoom a { width:36px !important; height:36px !important; line-height:36px !important; }
-    :where(html[data-ui="sheet"]) .train-dot { width:22px; height:22px; left:-11px; top:-11px; border-width:3px; }
-    :where(html[data-ui="sheet"]) .train-wrap.selected .train-dot { width:26px; height:26px; left:-13px; top:-13px; }
-    :where(html[data-ui="sheet"]) .train-label { font-size:12px; padding:4px 8px; left:16px; top:-12px; }
+    :where(html[data-ui="sheet"]) .train-dot { width:16px; height:16px; left:-8px; top:-8px; border-width:2.5px; }
+    :where(html[data-ui="sheet"]) .train-wrap.selected .train-dot { width:20px; height:20px; left:-10px; top:-10px; }
+    :where(html[data-ui="sheet"]) .train-label { font-size:12px; padding:4px 10px 4px 8px; left:13px; top:-13px; }
     :where(html[data-ui="sheet"]) .station-name { font-size:10px; }
     :where(html[data-ui="sheet"]) header { right:0; }
     :where(html[data-ui="sheet"]) #map { right:0; }
@@ -1411,7 +1451,7 @@ if (window.matchMedia) Object.keys(UI_MODE_MQ).forEach(k => {
       border-radius:18px 18px 16px 16px; box-shadow:0 -2px 0 rgba(27,42,74,.04), 0 -10px 30px rgba(27,42,74,.22);
     }
     :where(html[data-ui="sheet"]) body.rail-open .rail-handle-wrap { padding:0 10px 2px; }
-    :where(html[data-ui="sheet"]) body.rail-open .leaflet-top.leaflet-left { display:none; }
+    /* V8.6: zoom controls stay visible above half-height drawer */
     :where(html[data-ui="sheet"]) .panel { border:0; border-radius:0 0 16px 16px; box-shadow:none; flex:1 1 auto; }
     :where(html[data-ui="sheet"]) .gridwrap { flex:1 1 auto; }
     :where(html[data-ui="sheet"]) .p-head { padding:2px 12px 10px; }
@@ -1848,21 +1888,64 @@ if (window.matchMedia) Object.keys(UI_MODE_MQ).forEach(k => {
   :where(html[data-ui="sheet"]) body[data-tab="trains"]:not(.rail-open) .rail-handle .grip,
   :where(html[data-ui="sheet"]) body[data-tab="trains"]:not(.rail-open) .rail-handle-row .hsum { display: none; }
   :where(html[data-ui="sheet"]) body[data-tab="trains"]:not(.rail-open) .rail-handle-row .hchev { transform: rotate(180deg); }
+  /* V8.6 Variant A: Half-height phone Trains sheet (top ~45% of live map stays visible & tappable) */
   :where(html[data-ui="sheet"]) body[data-tab="trains"].rail-open .rail {
-    top: calc(var(--topbar-b, 62px) + 6px) !important; height: auto !important;
+    top: auto !important;
+    height: min(52dvh, calc(100dvh - var(--topbar-b, 62px) - var(--tabbar-h) - env(safe-area-inset-bottom) - 180px)) !important;
   }
   :where(html[data-ui="sheet"]) body[data-tab="trains"].rail-open #gridPanel { display: flex !important; }
-  /* V8.5.1: visible collapse control on the open Trains sheet */
   :where(html[data-ui="sheet"]) body[data-tab="trains"].rail-open .rail-collapse {
     display: inline-flex; align-items: center; justify-content: center; gap: 4px;
-    position: absolute; top: 6px; right: 8px; z-index: 2;
+    position: absolute; top: 6px; right: 8px; z-index: 3;
     min-width: 44px; min-height: 44px; padding: 0 12px; border-radius: 999px;
     border: 1px solid rgba(27,42,74,0.16); background: #fff; color: var(--navy);
     font: inherit; font-size: 0.8125rem; font-weight: 800; cursor: pointer;
   }
-  /* Shuttles tab on phone: ~44% live map on top, ~56% chips + route cards below */
-  :where(html[data-ui="sheet"]) body[data-tab="shuttles"] .rail {
-    height: min(56dvh, calc(100dvh - var(--topbar-b, 62px) - var(--tabbar-h) - 165px)) !important;
+  /* P1: prevent 320px Trains sheet header & clock from colliding with Hide button or delay badge */
+  :where(html[data-ui="sheet"]) body[data-tab="trains"].rail-open .rail-handle-row { padding-right: 84px; }
+  :where(html[data-ui="sheet"]) body[data-tab="trains"].rail-open .rail-handle .hbadge { display: none; }
+  :where(html[data-ui="sheet"]) body[data-tab="trains"].rail-open .p-head { padding-right: 88px; }
+  :where(html[data-ui="sheet"]) body[data-tab="trains"].rail-open .p-title-row { gap: 8px; flex-wrap: nowrap; }
+  :where(html[data-ui="sheet"]) body[data-tab="trains"].rail-open .p-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  :where(html[data-ui="sheet"]) body[data-tab="trains"].rail-open .p-clock { flex: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .rail-handle .hbadge, .sh-handle .hbadge {
+    display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px;
+    background: #F4EAF6; color: var(--ace-dark); font-size: 0.75rem; font-weight: 800;
+    font-variant-numeric: tabular-nums; white-space: nowrap;
+  }
+  .rail-handle .hbadge:empty { display: none; }
+  /* V8.6 Variant A: Shuttles tab on phone mirrors Trains — ~86% open map + floating capsule,
+     tapping opens a half-height drawer leaving top ~45% of live map visible & tappable */
+  .sh-handle-wrap, .sh-collapse { display: none; }
+  :where(html[data-ui="sheet"]) body[data-tab="shuttles"]:not(.sh-open) .rail {
+    height: auto !important;
+    left: auto !important; right: 10px !important; width: auto !important;
+    bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 8px) !important;
+    background: transparent !important; box-shadow: none !important; border-radius: 0 !important;
+    overflow: visible !important; align-items: flex-end !important;
+  }
+  :where(html[data-ui="sheet"]) body[data-tab="shuttles"]:not(.sh-open) .rail > .rail-views,
+  :where(html[data-ui="sheet"]) body[data-tab="shuttles"]:not(.sh-open) #paneShuttles {
+    overflow: visible !important; width: min(268px, calc(100vw - 20px)) !important; align-items: flex-end !important;
+  }
+  :where(html[data-ui="sheet"]) body[data-tab="shuttles"]:not(.sh-open) .sh-pane { display: none !important; }
+  :where(html[data-ui="sheet"]) body[data-tab="shuttles"]:not(.sh-open) .sh-handle-wrap { display: block !important; width: auto !important; }
+  :where(html[data-ui="sheet"]) .sh-handle {
+    appearance: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    min-height: 44px; padding: 0 14px; border-radius: 999px;
+    background: #fff; border: 1px solid rgba(27,42,74,0.16); color: var(--navy);
+    font: inherit; font-size: 0.875rem; font-weight: 800; cursor: pointer;
+    box-shadow: 0 4px 14px rgba(27,42,74,0.18); white-space: nowrap;
+  }
+  :where(html[data-ui="sheet"]) body[data-tab="shuttles"].sh-open .rail {
+    top: auto !important;
+    height: min(54dvh, calc(100dvh - var(--topbar-b, 62px) - var(--tabbar-h) - env(safe-area-inset-bottom) - 180px)) !important;
+  }
+  :where(html[data-ui="sheet"]) body[data-tab="shuttles"].sh-open .sh-collapse {
+    display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+    min-width: 44px; min-height: 44px; padding: 0 11px; border-radius: 999px;
+    border: 1px solid rgba(27,42,74,0.16); background: #fff; color: var(--navy);
+    font: inherit; font-size: 0.75rem; font-weight: 800; cursor: pointer; white-space: nowrap;
   }
   /* Schedules tab on phone: full comfortable height below top bar */
   :where(html[data-ui="sheet"]) body[data-tab="schedules"] .rail {
@@ -2200,6 +2283,98 @@ if (window.matchMedia) Object.keys(UI_MODE_MQ).forEach(k => {
   @media (max-width: 359.98px) { .topbar img { height: 14px !important; } header { padding-left: 6px !important; padding-right: 6px !important; } }
   :where(html[data-ui="fold"]) .topbar, :where(html[data-ui="land"]) .topbar { gap: 6px !important; padding: 0 8px !important; }
   :where(html[data-ui="fold"]) .topbar img, :where(html[data-ui="land"]) .topbar img { height: 17px !important; }
+
+  /* ==== V8.6 Craft Polish: Shuttles Hub Banner, P2/B5 Single-Line Header, Mockup 3 Schedules ==== */
+  .sh-title-row { flex-wrap: nowrap; }
+  .sh-title-row h2 { white-space: nowrap; flex: none; }
+  .sh-hub-banner {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 8px 10px; margin-bottom: 8px; border-radius: 12px;
+    background: #FAF5FB; border: 1px solid rgba(119,41,125,0.22);
+    border-left: 3.5px solid var(--ace);
+  }
+  .sh-hub-copy { min-width: 0; }
+  .sh-hub-title { font-size: 0.8125rem; font-weight: 800; color: var(--navy); line-height: 1.25; }
+  .sh-hub-sub { font-size: 0.75rem; color: var(--muted); line-height: 1.25; margin-top: 1px; }
+  .sh-hub-dep {
+    flex: none; padding: 4px 8px; border-radius: 999px;
+    background: #fff; border: 1px solid rgba(119,41,125,0.24);
+    color: var(--ace-dark); font-size: 0.75rem; font-weight: 800;
+    font-variant-numeric: tabular-nums; white-space: nowrap;
+  }
+  .sh-vta-tag {
+    font-size: 0.75rem; font-weight: 700; color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  /* Mockup 3: Next-Wave Transfer Header Card & Tabular Stop Matrix */
+  .sc-wave-card {
+    background: #FAF5FB; border: 1px solid rgba(119,41,125,0.24); border-radius: 14px;
+    padding: 10px 12px; margin-bottom: 10px;
+  }
+  .sc-wave-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 3px; }
+  .sc-wave-title { font-size: 0.8125rem; font-weight: 800; color: var(--ace-dark); }
+  .sc-wave-pill {
+    padding: 2px 8px; border-radius: 999px; background: var(--ace); color: #fff;
+    font-size: 0.75rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap;
+  }
+  .sc-wave-main { font-size: 0.8125rem; font-weight: 800; color: var(--navy); font-variant-numeric: tabular-nums; }
+  .sc-wave-sub { font-size: 0.75rem; color: var(--muted); margin-top: 2px; }
+  .sc-rt-tbl {
+    width: 100%; border-collapse: collapse; margin-bottom: 12px;
+    background: #fff; border: 1px solid rgba(27,42,74,0.12); border-radius: 12px; overflow: hidden;
+    font-variant-numeric: tabular-nums;
+  }
+  .sc-rt-tbl th, .sc-rt-tbl td {
+    padding: 7px 6px; border-bottom: 1px solid rgba(27,42,74,0.08); font-size: 0.75rem; text-align: right;
+  }
+  .sc-rt-tbl thead th {
+    background: #F6F5F8; color: var(--navy); font-weight: 800; white-space: nowrap;
+  }
+  .sc-rt-tbl th:first-child, .sc-rt-tbl td:first-child { text-align: left; padding-left: 10px; font-weight: 700; color: var(--navy); }
+  .sc-rt-tbl th.is-next, .sc-rt-tbl td.is-next { background: #FAF2FC; color: var(--ace-dark); font-weight: 800; }
+  .sc-rt-tbl tbody tr:last-child th, .sc-rt-tbl tbody tr:last-child td { border-bottom: 0; }
+  .sh-mx td, .sh-mx th, .sc-stop-list .st-t, .sc-row-time, .stt td { font-variant-numeric: tabular-nums; }
+  .sh-mx thead th.is-next { background: #F5E8F8; color: var(--ace-dark); }
+  .sh-mx tbody td.is-next { background: #FAF2FC; color: var(--ace-dark); }
+  .mx-cell-t { display: block; font-weight: 800; white-space: nowrap; }
+  .mx-cell-s { display: block; font-size: 0.75rem; font-weight: 600; color: var(--muted); margin-top: 1px; white-space: nowrap; }
+  @container rail (max-width: 640px) { .mx-cell-s { display: none; } .sh-mx td, .sh-mx th { padding: 8px 6px; } }
+  .sh-mx tbody td.is-next .mx-cell-s { color: var(--ace-dark); }
+  .tt th .th-state { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  @media (max-width: 359.98px) {
+    .sh-head { padding: 8px 10px 6px; }
+    .sh-zoom-btn { padding: 0 9px; font-size: 0.75rem; }
+  }
+
+  /* ==== V8.6 QA patch: F1/B1 matrix fit, F3 neutral wave card, P4 mini card above tab bar, P6 shuttles drawer ==== */
+  table.sh-mx { table-layout: fixed; width: 100%; }
+  table.sh-mx th:first-child { width: 105px; }
+  table.sh-mx th, table.sh-mx td { overflow-wrap: anywhere; }
+  .sh-mx thead th .mx-sub { white-space: normal; line-height: 1.25; }
+  .sh-mx thead th .mx-nw { color: var(--ace-dark); font-weight: 800; }
+  .sh-mx tbody td .mx-cell-t, .sh-mx tbody td .mx-cell-s { white-space: nowrap; }
+  .sh-mx tbody td .mx-cell-s { display: block; color: var(--muted); }
+  .sh-mx-rt { white-space: normal; }
+  .sh-mx-area { white-space: normal; }
+  /* P4: phone details / train mini card sits just above the bottom tab bar. */
+  :where(html[data-ui="sheet"]) body.detail #sheet,
+  :where(html[data-ui="sheet"]) .sheet {
+    left: 10px !important; right: 10px !important; bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 8px) !important;
+    border-radius: 18px !important; padding-bottom: 16px !important;
+  }
+  /* P4: the phone tab bar lives inside .rail, which body.detail hid; keep only the tab bar visible
+     so riders can switch tabs while the details / train mini card is open. */
+  :where(html[data-ui="sheet"]) body.detail .rail {
+    display: flex !important; height: 0 !important; min-height: 0 !important; overflow: visible !important;
+    background: transparent !important; box-shadow: none !important; border: 0 !important; pointer-events: none !important;
+  }
+  :where(html[data-ui="sheet"]) body.detail .rail > .rail-views { display: none !important; }
+  :where(html[data-ui="sheet"]) body.detail .rail > .tab-nav { pointer-events: auto !important; }
+  /* P6: open phone Shuttles drawer leaves ~42% of the map area above it (matches Trains). */
+  :where(html[data-ui="sheet"]) body[data-tab="shuttles"].sh-open .rail {
+    height: min(50dvh, calc(100dvh - var(--topbar-b, 62px) - var(--tabbar-h) - env(safe-area-inset-bottom) - 180px)) !important;
+    max-height: calc((100dvh - var(--topbar-b, 62px) - var(--tabbar-h) - env(safe-area-inset-bottom)) * 0.58) !important;
+  }
 </style>
 </head>
 <body data-tab="trains">
@@ -2261,7 +2436,8 @@ if (window.matchMedia) Object.keys(UI_MODE_MQ).forEach(k => {
           <button type="button" class="rail-handle" id="railHandle" aria-expanded="false" aria-controls="rail">
             <span class="grip" aria-hidden="true"></span>
             <span class="rail-handle-row">
-              <span class="htitle" id="railHandleTitle">All stations</span>
+              <span class="htitle" id="railHandleTitle">Live trains</span>
+              <span class="hbadge" id="railHandleBadge"></span>
               <span class="hsum" id="railHandleSum"></span>
               <span class="hchev" aria-hidden="true">▾</span>
             </span>
@@ -2291,14 +2467,28 @@ if (window.matchMedia) Object.keys(UI_MODE_MQ).forEach(k => {
         </section>
       </div>
       <div class="tab-pane" id="paneShuttles" role="tabpanel" aria-labelledby="tabBtnShuttles" hidden>
-        <section class="sh-pane" aria-label="Great America Shuttles">
+        <div class="sh-handle-wrap">
+          <button type="button" class="sh-handle" id="shHandle" aria-expanded="false" aria-controls="shPane" aria-label="Expand live shuttles drawer">
+            <span>Live shuttles</span>
+            <span class="hbadge" id="shHandleBadge">8 routes</span>
+            <span aria-hidden="true">▲</span>
+          </button>
+        </div>
+        <section class="sh-pane" id="shPane" aria-label="Great America Shuttles">
           <div class="sh-head">
             <div class="sh-title-row">
-              <h2>Great America Shuttles</h2>
+              <h2>Shuttles</h2>
               <div class="sh-head-actions">
-                <button type="button" class="sh-zoom-btn sh-pins-btn" id="shMapPins" aria-pressed="true" aria-label="Show shuttles on map">Map pins: On</button>
-                <button type="button" class="sh-zoom-btn" id="shZoomGa">Great America</button>
+                <button type="button" class="sh-zoom-btn sh-pins-btn" id="shMapPins" aria-pressed="true" aria-label="Hide shuttle pins on map">Map pins: On</button>
+                <button type="button" class="sh-collapse" id="shCollapse" aria-label="Collapse live shuttles drawer" aria-controls="shPane">Hide ▾</button>
               </div>
+            </div>
+            <div class="sh-hub-banner" id="shHubBanner" role="status">
+              <div class="sh-hub-copy">
+                <div class="sh-hub-title" id="shHubTitle">All 8 shuttles meet ACE 03</div>
+                <div class="sh-hub-sub" id="shHubSub">Waiting together at Great America hub</div>
+              </div>
+              <span class="sh-hub-dep" id="shHubDep">Dep. 7:31</span>
             </div>
             <div class="chip-strip" id="shChipStrip" role="group" aria-label="Filter shuttle route"></div>
           </div>
@@ -2334,6 +2524,10 @@ if (window.matchMedia) Object.keys(UI_MODE_MQ).forEach(k => {
   <button class="close" type="button" aria-label="Close details" id="sheetClose">×</button>
   <div class="kicker" id="sheetKicker">Now reporting</div>
   <h2 id="sheetTitle">—</h2>
+  <div class="sheet-prog" id="sheetProgress" hidden>
+    <div class="sheet-prog-ends"><b id="sheetProgFrom">Stockton</b><span id="sheetProgPct"></span><b id="sheetProgTo">San Jose</b></div>
+    <div class="sheet-prog-bar" aria-hidden="true"><div class="sheet-prog-fill" id="sheetProgFill"></div></div>
+  </div>
   <div class="meta">
     <div><div class="lbl">Direction</div><div class="val" id="sheetDir">—</div></div>
     <div><div class="lbl">Status</div><div class="val" id="sheetStatus">—</div></div>
@@ -2438,10 +2632,13 @@ _aceTiles.on('tileerror', () => { _tileErr++; if (!_tileOk && _tileErr >= 2) doc
 }
 
 L.polyline(ACE_ROUTE, {
-  color: '#5E1F66', weight: 6, opacity: 0.18, lineJoin: 'round', lineCap: 'round'
+  color: '#5E1F66', weight: 9, opacity: 0.12, lineJoin: 'round', lineCap: 'round'
 }).addTo(map);
 L.polyline(ACE_ROUTE, {
-  color: '#77297D', weight: 3, opacity: 0.95, lineJoin: 'round', lineCap: 'round'
+  color: '#FFFFFF', weight: 7, opacity: 0.94, lineJoin: 'round', lineCap: 'round'
+}).addTo(map);
+L.polyline(ACE_ROUTE, {
+  color: '#77297D', weight: 3.5, opacity: 0.96, lineJoin: 'round', lineCap: 'round'
 }).addTo(map);
 
 // Map-only short names. The grid, cards and ACE_STATIONS keep the full station names.
@@ -2491,12 +2688,12 @@ const shuttleSharedStops = L.layerGroup();
 let shuttleFocus = null;
 ACE_SHUTTLES.forEach(s => {
   const group = L.layerGroup();
-  L.polyline(s.pts, {
-    pane: 'shuttles', color: '#1B2A4A', weight: 5.5, opacity: 0.20,
+  const casing = L.polyline(s.pts, {
+    pane: 'shuttles', color: '#FFFFFF', weight: 6, opacity: 0.85,
     lineJoin: 'round', lineCap: 'round', interactive: false
   }).addTo(group);
   const core = L.polyline(s.pts, {
-    pane: 'shuttles', color: s.color, weight: 2.6, opacity: 0.96,
+    pane: 'shuttles', color: s.color, weight: 3, opacity: 0.96,
     lineJoin: 'round', lineCap: 'round', interactive: true
   }).addTo(group);
   core.bindTooltip(
@@ -2508,7 +2705,9 @@ ACE_SHUTTLES.forEach(s => {
     L.DomEvent.stopPropagation(ev);
     toggleShuttleRoute(s.id);
   });
+  s._casing = casing;
   s._line = core;
+  s._stops = [];
   shuttleRouteLayers[s.id] = group;
   group.addTo(shuttleLayer);
 });
@@ -2585,7 +2784,7 @@ function stopTipOpen() { return !!(stopTip.tip && map.hasLayer(stopTip.tip)); }
     const dest = routes.length === 1
       ? (shuttleRouteLayers[routes[0]] || shuttleSharedStops)
       : shuttleSharedStops;
-    L.circleMarker([st.lat, st.lng], {
+    const stopDot = L.circleMarker([st.lat, st.lng], {
       pane: 'shuttles',
       radius: 3.2,
       color: ring,
@@ -2595,6 +2794,10 @@ function stopTipOpen() { return !!(stopTip.tip && map.hasLayer(stopTip.tip)); }
       opacity: 1,
       interactive: false
     }).addTo(dest);
+    if (routes.length === 1) {
+      const rm = ACE_SHUTTLES.find(x => x.id === routes[0]);
+      if (rm && rm._stops) rm._stops.push(stopDot);
+    }
     // Invisible 22 px hit circle over the 6 px dot, so a finger can find the stop.
     const hit = L.circleMarker([st.lat, st.lng], {
       pane: 'shuttles', radius: 11, stroke: false, fillColor: '#000', fillOpacity: 0,
@@ -2652,7 +2855,7 @@ function shuttlesShownOnMap() {
 }
 function syncShuttles() {
   const z = map.getZoom();
-  const showLines = shuttlesShownOnMap() && (z >= SHUTTLE_MIN_ZOOM || !!shuttleFocus);
+  const showLines = shuttlesShownOnMap();
   if (showLines) {
     if (!map.hasLayer(shuttleLayer)) shuttleLayer.addTo(map);
     applyShuttleFocus();
@@ -2839,9 +3042,15 @@ function scheduledShuttlesNow(now) {
 
 function shuttleMarkerHtml(t) {
   const ink = shuttleInk(t.color);
-  return '<div class="shuttle-wrap' + (selected === t.id ? ' selected' : '') + '">' +
-    '<div class="shuttle-dot" style="border-color:' + gridEsc(t.color) + '"></div>' +
-    '<div class="shuttle-label" style="background:' + gridEsc(t.color) + ';color:' + ink + '">' + gridEsc(t.name) + '</div>' +
+  const meta = (ACE_EMBEDDED_SCHEDULES.shuttles || []).find(s => s.id === t.route) || {};
+  const needOutline = !!meta.outline || routeNeedsOutline(t.route);
+  const isFocused = !!shuttleFocus && shuttleOnRoute(t, shuttleFocus);
+  const isDimmed = !!shuttleFocus && !isFocused;
+  const cls = 'shuttle-wrap' + (selected === t.id ? ' selected' : '') + (isFocused ? ' focused' : '') + (isDimmed ? ' dimmed' : '');
+  const lbl = t.name + (meta.vta ? ' ' + meta.vta : '') + (t.anchor ? '' : ' · Live');
+  return '<div class="' + cls + '" data-sh-route="' + gridEsc(t.route) + '">' +
+    '<div class="shuttle-hit"><div class="shuttle-dot' + (needOutline ? ' sh-outline' : '') + '" style="background:' + gridEsc(t.color) + '"></div></div>' +
+    '<div class="shuttle-label" style="background:' + gridEsc(t.color) + ';color:' + ink + '">' + gridEsc(lbl) + '</div>' +
     '</div>';
 }
 // Shuttle selection: one route at a time (shuttleFocus, or null for all routes). It filters
@@ -2908,15 +3117,58 @@ function shuttleAutoHide() {
   const mode = uiMode();
   if (mode === 'sheet' || mode === 'land' || mode === 'inner') setShuttleMenuOpen(false);
 }
+function shuttleAllBounds() {
+  const b = L.latLngBounds([]);
+  ACE_SHUTTLES.forEach(s => {
+    (s.pts || []).forEach(p => { if (p && p.length >= 2) b.extend([p[0], p[1]]); });
+  });
+  ACE_SHUTTLE_TRIPS.forEach(tr => {
+    (tr.s || []).forEach(st => { if (st && st[2] != null && st[3] != null) b.extend([st[2], st[3]]); });
+  });
+  (window._shuttles || []).forEach(sh => {
+    if (sh && Number.isFinite(sh.lat) && Number.isFinite(sh.lng)) b.extend([sh.lat, sh.lng]);
+  });
+  return b;
+}
+function fitAllShuttles(animate) {
+  if (!map) return false;
+  map.invalidateSize({ pan: false });
+  const size = map.getSize();
+  if (!size || size.x < 80 || size.y < 80) return false;
+  const bounds = shuttleAllBounds();
+  if (!bounds.isValid()) return false;
+  const barB = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--topbar-b')) || 58;
+  const mode = uiMode();
+  const shOpen = mode === 'sheet' && document.body.classList.contains('sh-open');
+  const top = Math.max(70, Math.round(barB) + 14);
+  const left = mode === 'sheet' ? 52 : 60;
+  const right = 22;
+  const bottom = mode === 'sheet' ? (shOpen ? Math.min(Math.round(size.y * 0.56), size.y - top - 120) : 114) : 26;
+  map.fitBounds(bounds, {
+    paddingTopLeft: [left, top],
+    paddingBottomRight: [right, bottom],
+    maxZoom: 14,
+    animate: !!animate && !(typeof uiReducedMotion === 'function' && uiReducedMotion())
+  });
+  return true;
+}
 function applyShuttleFocus() {
-  Object.keys(shuttleRouteLayers).forEach(id => {
-    const group = shuttleRouteLayers[id];
-    const show = !shuttleFocus || shuttleFocus === id;
-    if (show) {
-      if (!shuttleLayer.hasLayer(group)) group.addTo(shuttleLayer);
-    } else if (shuttleLayer.hasLayer(group)) {
-      shuttleLayer.removeLayer(group);
+  ACE_SHUTTLES.forEach(s => {
+    const group = shuttleRouteLayers[s.id];
+    if (group && !shuttleLayer.hasLayer(group)) group.addTo(shuttleLayer);
+    const focused = !shuttleFocus || shuttleFocus === s.id;
+    const isSelected = !!shuttleFocus && shuttleFocus === s.id;
+    if (s._casing) s._casing.setStyle({ opacity: focused ? (isSelected ? 0.94 : 0.85) : 0.10 });
+    if (s._line) {
+      s._line.setStyle({
+        opacity: focused ? (isSelected ? 1 : 0.96) : 0.15,
+        weight: isSelected ? 4.2 : (focused ? 3 : 2.2)
+      });
+      if (isSelected && s._line.bringToFront) s._line.bringToFront();
     }
+    (s._stops || []).forEach(dot => {
+      dot.setStyle({ opacity: focused ? 1 : 0.15, fillOpacity: focused ? 1 : 0.15 });
+    });
   });
   syncShuttleMenu();
 }
@@ -2948,8 +3200,13 @@ function shuttleFitOptions() {
   if (lg.width) left = Math.max(left, lg.right - box.left + 12);
   const card = document.getElementById('sheet');
   if (card.classList.contains('show')) bottom = Math.max(bottom, box.bottom - card.getBoundingClientRect().top + 12);
+  const shOpen = uiPhone() && document.body.classList.contains('sh-open');
+  if (shOpen) {
+    const rr = document.getElementById('rail').getBoundingClientRect();
+    if (rr.height) bottom = Math.max(bottom, box.bottom - rr.top + 32);
+  }
   top = Math.min(top, box.height * 0.45);
-  bottom = Math.min(bottom, box.height * 0.45);
+  bottom = Math.min(bottom, box.height * (shOpen ? 0.64 : 0.45));
   left = Math.min(left, box.width * 0.45);
   return { paddingTopLeft: [left, top], paddingBottomRight: [48, bottom], maxZoom: 14, animate: !uiReducedMotion() };
 }
@@ -2959,14 +3216,22 @@ function selectShuttleRoute(routeId, shuttle, fit) {
   shuttleFocus = routeId;
   syncShuttles();
   applyShuttleFocus();
-  const hit = shuttle || (window._shuttles || []).find(s => shuttleOnRoute(s, routeId));
-  if (hit) showShuttleSheet(hit); else showShuttleRouteSheet(meta);
+  // V8.6: tapping a chip/card inside the Shuttles drawer focuses the corridor on the map
+  // without covering the drawer with #sheet. Tapping a dot on the open map shows #sheet.
+  const drawerOpen = uiPhone() && activeTab === 'shuttles' && document.body.classList.contains('sh-open');
+  if (shuttle && !drawerOpen) {
+    if (shuttle.anchor) showShuttleRouteSheet(meta);
+    else showShuttleSheet(shuttle);
+  } else if (!drawerOpen && activeTab !== 'shuttles') {
+    const hit = (window._shuttles || []).find(s => !s.anchor && shuttleOnRoute(s, routeId));
+    if (hit) showShuttleSheet(hit); else showShuttleRouteSheet(meta);
+  }
   shuttleAutoHide();
   paintShuttleDots(window._shuttles || []);
   if (fit && meta._line) {
     saveShuttleView();
     map.fitBounds(meta._line.getBounds(), shuttleFitOptions());
-  } else if (shuttle) {
+  } else if (shuttle && !drawerOpen) {
     revealShuttle(shuttle);
   }
 }
@@ -3019,6 +3284,7 @@ function showShuttleRouteSheet(meta) {
   document.getElementById('sheetAgeLbl').textContent = 'Source';
   document.getElementById('sheetLoco').textContent = meta.area;
   document.getElementById('sheetAge').textContent = 'Published schedule';
+  const prog = document.getElementById('sheetProgress'); if (prog) prog.hidden = true;
   document.getElementById('sheet').classList.add('show');
   document.body.classList.add('detail');
 }
@@ -3038,6 +3304,7 @@ function showShuttleSheet(t) {
   document.getElementById('sheetAgeLbl').textContent = 'Source';
   document.getElementById('sheetLoco').textContent = t.area;
   document.getElementById('sheetAge').textContent = 'Published schedule';
+  const prog = document.getElementById('sheetProgress'); if (prog) prog.hidden = true;
   document.getElementById('sheet').classList.add('show');
   document.body.classList.add('detail');
 }
@@ -3142,13 +3409,39 @@ function shuttleIcon(html, off) {
   return L.divIcon({ className: '', html, iconSize: [0, 0], iconAnchor: [-off[0], -off[1]] });
 }
 function onShuttleDotTap(t) {
-  if (selected === t.id && shuttleFocus === t.route) clearShuttleSelection();
-  else selectShuttleRoute(t.route, t, false);
+  hideStopTip();
+  if (shuttleFocus === t.route) {
+    clearShuttleSelection();
+    if (activeTab === 'shuttles') fitAllShuttles(true);
+  } else {
+    selectShuttleRoute(t.route, t, false);
+  }
+  if (typeof renderShuttlesTab === 'function') renderShuttlesTab();
+}
+function shuttleAnchorDots(liveList) {
+  const out = liveList.slice();
+  const have = new Set(liveList.map(s => s.route));
+  ACE_SHUTTLES.forEach(s => {
+    if (have.has(s.id) || !s.pts || !s.pts.length) return;
+    const mid = s.pts[Math.floor(s.pts.length * 0.55)] || s.pts[0];
+    out.push({
+      id: 'SH-ANCHOR-' + s.id,
+      route: s.id,
+      name: s.name,
+      area: s.area,
+      color: s.color,
+      lat: mid[0],
+      lng: mid[1],
+      anchor: true,
+      shuttle: true
+    });
+  });
+  return out;
 }
 // Called every tick: moves markers and rebuilds an icon only when its look or offset changed.
 function paintShuttleDots(list) {
   window._shuttles = list;
-  const shown = shuttleFocus ? list.filter(s => shuttleOnRoute(s, shuttleFocus)) : list;
+  const shown = shuttlesShownOnMap() ? shuttleAnchorDots(list) : [];
   const keep = new Set(shown.map(s => s.id));
   Object.keys(shuttleMarks).forEach(id => {
     if (!keep.has(id)) {
@@ -3216,6 +3509,7 @@ function syncShuttlePinsBtn() {
   const b = document.getElementById('shMapPins');
   if (!b) return;
   b.setAttribute('aria-pressed', shuttleMapPins ? 'true' : 'false');
+  b.setAttribute('aria-label', shuttleMapPins ? 'Hide shuttle pins on map' : 'Show shuttle pins on map');
   b.textContent = shuttleMapPins ? 'Map pins: On' : 'Map pins: Off';
 }
 
@@ -3241,7 +3535,8 @@ map.on('moveend', () => { if (shuttlesOn) paintShuttleDots(window._shuttles || [
 // map 'click' only when no marker, line or control took the tap and the map was not dragged.
 map.on('click', () => {
   hideStopTip();
-  if (shuttleFocus || isShuttleCard(selected)) clearShuttleSelection();
+  if (document.getElementById('sheet').classList.contains('show')) { closeSheet(); return; }
+  if (shuttleFocus || isShuttleCard(selected)) { clearShuttleSelection(); if (typeof renderShuttlesTab === 'function') renderShuttlesTab(); }
 });
 // Moving the map moves the stop label with it; keep it inside the edges.
 map.on('moveend zoomend', () => { if (stopTipOpen()) placeStopTip(); });
@@ -3594,6 +3889,21 @@ function showSheet(t) {
       document.getElementById('sheetNoteText').textContent = '';
     }
   }
+  const prog = document.getElementById('sheetProgress');
+  if (prog) {
+    if (!t.shuttle && Number.isFinite(t.lat) && Number.isFinite(t.lng) && ACE_ROUTE.length > 1) {
+      const west = isWestbound(t);
+      const frac = routeIndex(t.lat, t.lng) / (ACE_ROUTE.length - 1);
+      const pct = Math.max(2, Math.min(98, Math.round((west ? frac : (1 - frac)) * 100)));
+      document.getElementById('sheetProgFrom').textContent = west ? 'Stockton' : 'San Jose';
+      document.getElementById('sheetProgTo').textContent = west ? 'San Jose' : 'Stockton';
+      document.getElementById('sheetProgPct').textContent = pct + '%';
+      document.getElementById('sheetProgFill').style.width = pct + '%';
+      prog.hidden = false;
+    } else {
+      prog.hidden = true;
+    }
+  }
   document.getElementById('sheet').classList.add('show');
   document.body.classList.add('detail');
 }
@@ -3693,13 +4003,20 @@ function applyStationProgress(t) {
   }
   return t;
 }
+function trainDelayTag(t) {
+  if (!t || t.scheduled || isStale(t) || gpsPaused) return '';
+  const d = delayInfo(t);
+  return (d && d.mins > 0) ? ('+' + d.mins + 'm') : '';
+}
 function markerHtml(t) {
   const stale = isStale(t);
   const staleGps = gpsPaused && !t.scheduled;
-  return `<div class="train-wrap${selected===t.id?' selected':''}${stale?' stale':''}${staleGps?' stale-gps':''}${t.special||isSpecialId(t.id)?' special':''}${t.scheduled?' sched':''}">
-      <div class="train-dot"></div>
-      <div class="train-label">${gridEsc(publicLabel(t))}</div>
-    </div>`;
+  const delayTxt = trainDelayTag(t);
+  const delayed = !!delayTxt;
+  return '<div class="train-wrap' + (selected===t.id?' selected':'') + (stale?' stale':'') + (staleGps?' stale-gps':'') + (delayed?' delayed':'') + (t.special||isSpecialId(t.id)?' special':'') + (t.scheduled?' sched':'') + '">' +
+    '<div class="train-dot"></div>' +
+    '<div class="train-label"><span class="tp-dot" aria-hidden="true"></span><span class="tp-id">' + gridEsc(publicLabel(t)) + '</span><span class="tp-delay">' + gridEsc(delayTxt) + '</span></div>' +
+    '</div>';
 }
 function setTarget(t, lat, lng) {
   const snap = nearestOnRoute(lat, lng);
@@ -3710,21 +4027,26 @@ function setTarget(t, lat, lng) {
 function liveTrain(id) {
   return (window._trains || []).find(x => x.id === id);
 }
-// V8.5.1: an existing train marker keeps its DOM node. setIcon() is not called on ticks;
-// state classes and the label text are updated in place, so dots and ID badges never
-// unmount (which dropped their label placement classes and made them blink every second).
+// V8.6 (preserving V8.5.1 zero-flicker): an existing train marker keeps its DOM node.
+// setIcon() is NEVER called on ticks; state classes, ID, and delay text update in place.
 function syncMarkerDom(mk, t) {
   const el = mk.getElement();
   const w = el && el.querySelector('.train-wrap');
   if (!w) return;
+  const delayTxt = trainDelayTag(t);
   w.classList.toggle('selected', selected === t.id);
   w.classList.toggle('stale', isStale(t));
   w.classList.toggle('stale-gps', gpsPaused && !t.scheduled);
+  w.classList.toggle('delayed', !!delayTxt);
   w.classList.toggle('special', !!(t.special || isSpecialId(t.id)));
   w.classList.toggle('sched', !!t.scheduled);
-  const lab = w.querySelector('.train-label');
+  const idEl = w.querySelector('.tp-id');
+  const dlEl = w.querySelector('.tp-delay');
   const txt = publicLabel(t);
-  if (lab && lab.textContent !== txt) { lab.textContent = txt; scheduleLabels(); }
+  let changed = false;
+  if (idEl && idEl.textContent !== txt) { idEl.textContent = txt; changed = true; }
+  if (dlEl && dlEl.textContent !== delayTxt) { dlEl.textContent = delayTxt; changed = true; }
+  if (changed) scheduleLabels();
 }
 function upsertMarker(t, latlng) {
   const m = motion[t.id] || (motion[t.id] = {});
@@ -4838,6 +5160,8 @@ function updateLivePill() {
   if (el.textContent !== txt) el.textContent = txt;
   // Narrow bars: with no live train the status line carries this text; the pill would wrap the bar.
   document.body.classList.toggle('pill-idle', !live.length);
+  const rb = document.getElementById('railHandleBadge');
+  if (rb) rb.textContent = live.length ? (live.length + ' active') : 'Weekday';
 }
 // Top bar status: one line; short forms on phones ("12 s ago", "Seen 10:42 AM").
 function topBarNarrow() { return !!(window.matchMedia && matchMedia('(max-width: 1100px)').matches); }
@@ -5214,7 +5538,8 @@ function uiReflow() {
   uiLayout();
   map.invalidateSize({ pan: false });
   const sz = map.getSize();
-  if (uiHomeFollow && (changed || !uiHome || sz.x !== uiHome.w || sz.y !== uiHome.h)) aceHomeView(false);
+  if (activeTab === 'shuttles' && !shuttleFocus && (changed || !uiHome || sz.x !== uiHome.w || sz.y !== uiHome.h)) fitAllShuttles(false);
+  else if (uiHomeFollow && (changed || !uiHome || sz.x !== uiHome.w || sz.y !== uiHome.h)) aceHomeView(false);
   placeTrainLabels();
   if (shuttlesOn) fitShuttleMenuRows();
 }
@@ -5249,6 +5574,11 @@ function uiLegendSync() {
     if (stopTipOpen()) { hideStopTip(); return; }
     if (uiPhone() && activeTab === 'trains' && document.body.classList.contains('rail-open')) {
       const h = document.getElementById('railHandle'); if (h) { h.click(); h.focus(); } return;
+    }
+    if (uiPhone() && activeTab === 'shuttles' && document.body.classList.contains('sh-open')) {
+      if (typeof window.uiShDrawerSet === 'function') window.uiShDrawerSet(false);
+      const shH = document.getElementById('shHandle'); if (shH) shH.focus();
+      return;
     }
     if (shuttleFocus) { clearShuttleSelection(); return; }
     if (activeTab !== 'trains') { setActiveTab('trains', true); }
@@ -5499,9 +5829,11 @@ readOps();
   function syncHandleTitle(){
     const t = document.getElementById('railHandleTitle');
     if (!t) return;
-    const collapsed = isMobile() && document.body.dataset.tab === 'trains' && !document.body.classList.contains('rail-open');
+    const open = document.body.classList.contains('rail-open');
+    const collapsed = isMobile() && document.body.dataset.tab === 'trains' && !open;
     t.textContent = collapsed ? 'Live trains' : 'All stations';
-    handle.setAttribute('aria-label', collapsed ? 'Show live trains' : (document.body.classList.contains('rail-open') ? 'Collapse live trains list' : 'All stations'));
+    handle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    handle.setAttribute('aria-label', collapsed ? 'Expand live trains drawer' : (open ? 'Collapse live trains drawer' : 'All stations'));
   }
   window.uiRailHandleTitle = syncHandleTitle;
   function setOpen(open){
@@ -5557,6 +5889,31 @@ function trainGaSec(trainId) {
   const st = tr.stops.find(x => /great america/i.test(x[0]));
   return st ? st[1] : tr.stops[0][1];
 }
+// F3 (V8.6 QA): the upcoming wave of a half-day, or null when there is none: weekends (PT)
+// or every wave of that half-day more than 300 s past. Callers show a neutral state then.
+function shuttleWaveState(isAm) {
+  const pt = shuttlePacific(new Date(nowMs()));
+  if (pt.weekend) return { wave: null, reason: 'weekend' };
+  const ids = isAm ? ['ACE01', 'ACE03', 'ACE05', 'ACE07'] : ['ACE02', 'ACE04', 'ACE06', 'ACE08'];
+  for (let i = 0; i < ids.length; i++) {
+    const ga = trainGaSec(ids[i]);
+    if (ga >= pt.sec - 300) return { wave: { id: ids[i], gaSec: ga }, reason: '' };
+  }
+  return { wave: null, reason: 'done' };
+}
+// F3: the next wave still ahead today, across both half-days (AM done but PM ahead -> PM wave).
+function shuttleDayWaveState() {
+  const am = shuttleWaveState(true);
+  if (am.wave || am.reason === 'weekend') return { isAm: true, wave: am.wave, reason: am.reason };
+  const pm = shuttleWaveState(false);
+  return { isAm: false, wave: pm.wave, reason: pm.reason };
+}
+// F3: neutral wording for a half-day with no upcoming wave.
+function shuttleNoWaveText(isAm, reason) {
+  if (reason === 'weekend') return 'Weekday service';
+  if (isAm && shuttleWaveState(false).wave) return 'No more AM shuttle waves today';
+  return 'No more shuttle waves today';
+}
 function nextTrainForDir(isAm) {
   const sec = shuttlePacific(new Date(nowMs())).sec;
   const ids = isAm ? ['ACE01', 'ACE03', 'ACE05', 'ACE07'] : ['ACE02', 'ACE04', 'ACE06', 'ACE08'];
@@ -5577,8 +5934,11 @@ function renderShuttlesTab() {
   if (!chipsEl || !cardsEl) return;
   const shList = ACE_EMBEDDED_SCHEDULES.shuttles || [];
   const pt = shuttlePacific(new Date(nowMs()));
-  const isAm = pt.sec < 12 * 3600;
+  let isAm = pt.sec < 12 * 3600;
+  const waveState = shuttleDayWaveState();
+  if (isAm && !waveState.isAm) isAm = false; // AM waves done: the hub banner shows the next PM wave
   const nxt = nextTrainForDir(isAm);
+  const wave = waveState.wave;
 
   // Inline 8-route chips
   let ch = '<button type="button" class="route-chip" data-rid="all" aria-pressed="' + (!shuttleFocus ? 'true' : 'false') + '">All · 8</button>';
@@ -5591,23 +5951,43 @@ function renderShuttlesTab() {
   });
   chipsEl.innerHTML = ch;
 
+  // Honest hub banner: all 8 shuttles meet the same ACE train wave together at Great America
+  const firstSh = shList[0];
+  const waveRun = firstSh ? ((isAm ? firstSh.am : firstSh.pm).find(r => r.train === nxt.id) || (isAm ? firstSh.am : firstSh.pm)[0]) : null;
+  const waveDep = waveRun ? (isAm ? waveRun.stops[0][1] : waveRun.stops[waveRun.stops.length - 1][1]) : nxt.gaSec;
+  const hubTitle = document.getElementById('shHubTitle');
+  const hubSub = document.getElementById('shHubSub');
+  const hubDep = document.getElementById('shHubDep');
+  if (!wave) {
+    // F3: weekend or no more waves: neutral state, no departure pill.
+    if (hubTitle) hubTitle.textContent = shuttleNoWaveText(false, waveState.reason);
+    if (hubSub) hubSub.textContent = waveState.reason === 'weekend'
+      ? 'All 8 Great America shuttles run Monday–Friday'
+      : 'Next shuttle wave on the next weekday morning';
+    if (hubDep) hubDep.hidden = true;
+  } else {
+    if (hubTitle) hubTitle.textContent = 'All 8 shuttles meet ' + displayId(wave.id);
+    if (hubSub) hubSub.textContent = isAm ? 'Waiting together at Great America hub' : 'Timed arrivals into Great America hub';
+    if (hubDep) { hubDep.hidden = false; hubDep.textContent = (isAm ? 'Dep. ' : 'Arr. ') + fmtClockCompact(waveDep); }
+  }
+
   // Route cards (filtered if a single route chip is active, else all 8)
   const shown = shuttleFocus ? shList.filter(s => s.id === shuttleFocus) : shList;
-  const liveShuttles = window._shuttles || [];
+  const liveShuttles = (window._shuttles || []).filter(x => !x.anchor);
   cardsEl.innerHTML = shown.map(s => {
     const liveHit = liveShuttles.find(x => shuttleOnRoute(x, s.id));
     const runs = isAm ? s.am : s.pm;
-    const run = runs.find(r => r.train === nxt.id) || runs[0];
+    const run = runs.find(r => r.train === (wave ? wave.id : nxt.id)) || runs[0];
     const depSec = run ? (isAm ? run.stops[0][1] : run.stops[run.stops.length - 1][1]) : 0;
     const mins = depSec ? Math.round((depSec - pt.sec) / 60) : null;
     const etaTxt = liveHit ? 'Live' : (mins !== null && mins > 0 && mins <= 180 ? (mins + ' min') : (depSec ? fmtBoardClock(depSec) : 'Weekday'));
-    const subTxt = 'Meets ' + displayId(run ? run.train : nxt.id) + ' · ' + s.area + (s.id === 'gray' ? ' (L1/L2)' : '');
+    const subTxt = s.area + (s.id === 'gray' ? ' (L1/L2)' : '') + (wave ? ' · Meets ' + displayId(run ? run.train : wave.id) : '');
     const active = shuttleFocus === s.id ? ' active' : '';
     return '<div class="sh-card' + active + '">' +
       '<span class="sh-bar' + (s.outline ? ' swatch-outline' : '') + '" style="background:' + gridEsc(s.color) + '"></span>' +
       '<button type="button" class="sh-card-main" data-sh-select="' + gridEsc(s.id) + '">' +
         '<div class="sh-card-info">' +
-          '<div class="sh-card-name"><span class="swatch-dot' + (s.outline ? ' swatch-outline' : '') + '" style="background:' + gridEsc(s.color) + '"></span>' + gridEsc(s.name) + '</div>' +
+          '<div class="sh-card-name"><span class="swatch-dot' + (s.outline ? ' swatch-outline' : '') + '" style="background:' + gridEsc(s.color) + '"></span>' + gridEsc(s.name) + ' <span class="sh-vta-tag">' + gridEsc(s.vta || '') + '</span></div>' +
           '<div class="sh-card-meta">' + gridEsc(subTxt) + '</div>' +
         '</div>' +
         '<span class="sh-card-eta">' + gridEsc(etaTxt) + '</span>' +
@@ -5665,6 +6045,29 @@ function schedGridHtml(west) {
   return h + '</tbody></table>';
 }
 
+function shuttleWaveCardHtml(isAm, nextId) {
+  if (!nextId) {
+    // F3: no upcoming wave (weekend or all waves of this half-day past): neutral card.
+    const st = shuttleWaveState(isAm);
+    return '<div class="sc-wave-card sc-wave-none">' +
+      '<div class="sc-wave-top"><span class="sc-wave-title">Great America Hub</span></div>' +
+      '<div class="sc-wave-main">' + shuttleNoWaveText(isAm, st.reason) + '</div>' +
+      '<div class="sc-wave-sub">' + (st.reason === 'weekend' ? 'All 8 shuttles run Monday–Friday' : (isAm && shuttleWaveState(false).wave ? 'Switch to PM for the afternoon waves' : 'Next shuttle wave on the next weekday morning')) + '</div>' +
+    '</div>';
+  }
+  const ga = trainGaSec(nextId);
+  const firstSh = (ACE_EMBEDDED_SCHEDULES.shuttles || [])[0];
+  const waveRun = firstSh ? ((isAm ? firstSh.am : firstSh.pm).find(r => r.train === nextId) || (isAm ? firstSh.am : firstSh.pm)[0]) : null;
+  const shSec = waveRun ? (isAm ? waveRun.stops[0][1] : waveRun.stops[waveRun.stops.length - 1][1]) : ga;
+  const mainLine = isAm
+    ? ('Train arrives ' + fmtClockCompact(ga) + ' → All 8 shuttles dep. ' + fmtClockCompact(shSec))
+    : ('All 8 shuttles arr. by ' + fmtClockCompact(shSec) + ' → Train departs ' + fmtClockCompact(ga));
+  return '<div class="sc-wave-card">' +
+    '<div class="sc-wave-top"><span class="sc-wave-title">' + gridEsc(displayId(nextId)) + ' · Great America Hub</span><span class="sc-wave-pill">Next Wave</span></div>' +
+    '<div class="sc-wave-main">' + gridEsc(mainLine) + '</div>' +
+    '<div class="sc-wave-sub">5-min timed transfer · Shuttles hold for delayed ACE trains</div>' +
+  '</div>';
+}
 function shuttleScheduleMatrixHtml(isAm, nextId) {
   const trainIds = isAm ? ['ACE01', 'ACE03', 'ACE05', 'ACE07'] : ['ACE02', 'ACE04', 'ACE06', 'ACE08'];
   const shList = ACE_EMBEDDED_SCHEDULES.shuttles || [];
@@ -5677,11 +6080,16 @@ function shuttleScheduleMatrixHtml(isAm, nextId) {
       rows.push({ s, line: '', label: s.name });
     }
   });
-  let h = '<div class="sc-matrix-wrap"><table class="sh-mx"><caption class="sr">' + (isAm ? 'AM' : 'PM') + ' Great America shuttle departures by ACE train</caption><thead><tr><th scope="col">Route</th>';
+  let h = '<div class="sc-matrix-wrap"><table class="sh-mx"><caption class="sr">' + (isAm ? 'AM' : 'PM') + ' Great America shuttle departures by ACE train</caption><thead><tr><th scope="col">Shuttle Route &amp; Corridor</th>';
   trainIds.forEach(tid => {
     const ga = trainGaSec(tid);
+    const refSh = shList[0];
+    const refRun = refSh ? (isAm ? refSh.am : refSh.pm).find(x => x.train === tid) : null;
+    const shT = refRun ? (isAm ? refRun.stops[0][1] : refRun.stops[refRun.stops.length - 1][1]) : ga;
     const nx = tid === nextId ? ' class="is-next"' : '';
-    h += '<th scope="col"' + nx + '>' + gridEsc(displayId(tid)) + '<span class="mx-sub">' + (isAm ? 'arr ' : 'dep ') + fmtClockCompact(ga) + '</span></th>';
+    const sub = isAm ? ('Arr. ' + fmtClockCompact(ga) + ' → Dep. ' + fmtClockAmPm(shT)) : ('Arr. ' + fmtClockCompact(shT) + ' → Dep. ' + fmtClockAmPm(ga));
+    const subLines = sub.split(' → ').map((s, i) => '<span class="mx-sub">' + (i ? '→ ' : '') + gridEsc(s) + '</span>').join('');
+    h += '<th scope="col"' + nx + '>' + gridEsc(displayId(tid)) + (tid === nextId ? '<span class="mx-sub mx-nw">Next Wave</span>' : '') + subLines + '</th>';
   });
   h += '</tr></thead><tbody>';
   rows.forEach(r => {
@@ -5693,12 +6101,13 @@ function shuttleScheduleMatrixHtml(isAm, nextId) {
       const hit = runs.find(x => x.train === tid && (!r.line || x.line === r.line));
       const nx = tid === nextId ? ' class="is-next"' : '';
       if (!hit) { h += '<td' + nx + '>—</td>'; return; }
-      const tSec = isAm ? hit.stops[0][1] : hit.stops[hit.stops.length - 1][1];
-      h += '<td' + nx + '>' + fmtClockCompact(tSec) + '</td>';
+      const t0 = fmtClockCompact(hit.stops[0][1]);
+      const t1 = fmtClockCompact(hit.stops[hit.stops.length - 1][1]);
+      h += '<td' + nx + '><span class="mx-cell-t">' + t0 + '</span><span class="mx-cell-s">→ ' + t1 + '</span></td>';
     });
     h += '</tr>';
   });
-  h += '</tbody></table><p class="sh-mx-note">' + (isAm ? 'Times show shuttle departure from Great America Station.' : 'Times show shuttle arrival at Great America Station.') + ' Tap any route for full stops.</p></div>';
+  h += '</tbody></table><p class="sh-mx-note">' + (isAm ? 'Times show shuttle span from Great America Station to last stop.' : 'Times show shuttle span from first stop to Great America Station.') + ' Tap any route for full stops.</p></div>';
   return h;
 }
 
@@ -5745,10 +6154,27 @@ function shuttleScheduleSingleRouteHtml(routeId, isAm, nextId) {
   if (!s) return '';
   let runs = isAm ? s.am : s.pm;
   if (s.id === 'gray' && scGrayLine) runs = runs.filter(r => r.line === scGrayLine);
-  let h = '<div class="sc-route-hdr"><div class="sc-route-hdr-l">' +
+  let h = shuttleWaveCardHtml(isAm, nextId) +
+    '<div class="sc-route-hdr"><div class="sc-route-hdr-l">' +
     '<span class="swatch-dot' + (s.outline ? ' swatch-outline' : '') + '" style="background:' + gridEsc(s.color) + ';width:12px;height:12px"></span>' +
     '<div><h3>' + gridEsc(s.name) + ' · ' + gridEsc(s.fullArea) + '</h3></div>' +
     '</div><span class="sc-vta-code">VTA ' + gridEsc(s.vta) + '</span></div>';
+  const uniqTrains = [];
+  runs.forEach(r => { if (!uniqTrains.some(x => x.train === r.train && x.line === r.line)) uniqTrains.push(r); });
+  if (uniqTrains.length >= 2 && uniqTrains.length <= 4) {
+    const baseStops = uniqTrains[0].stops || [];
+    h += '<table class="sc-rt-tbl"><thead><tr><th scope="col">Stop</th>' +
+      uniqTrains.map(r => '<th scope="col" class="' + (r.train === nextId ? 'is-next' : '') + '">' + gridEsc(r.train.replace(/^ACE/, '')) + '</th>').join('') +
+      '</tr></thead><tbody>';
+    baseStops.forEach((st, idx) => {
+      h += '<tr><th scope="row">' + gridEsc(st[0]) + '</th>' +
+        uniqTrains.map(r => {
+          const hit = (r.stops || []).find(x => x[0] === st[0]) || (r.stops || [])[idx];
+          return '<td class="' + (r.train === nextId ? 'is-next' : '') + '">' + (hit ? fmtClockCompact(hit[1]) : '—') + '</td>';
+        }).join('') + '</tr>';
+    });
+    h += '</tbody></table>';
+  }
   runs.forEach(r => {
     const ga = trainGaSec(r.train);
     const isNext = r.train === nextId;
@@ -5797,6 +6223,7 @@ function renderSchedulesTab(autoScroll) {
   const sDir = scShuttleDirNow();
   const isAm = sDir === 'am';
   const nxt = nextTrainForDir(isAm);
+  const nextWaveId = (shuttleWaveState(isAm).wave || {}).id || '';
   dirSeg.innerHTML =
     '<button type="button" data-sd="am" aria-pressed="' + (isAm ? 'true' : 'false') + '">AM · From train (WB)</button>' +
     '<button type="button" data-sd="pm" aria-pressed="' + (!isAm ? 'true' : 'false') + '">PM · To train (EB)</button>';
@@ -5818,14 +6245,18 @@ function renderSchedulesTab(autoScroll) {
     });
   }
 
-  if (nextNote) nextNote.textContent = 'NEXT: ' + displayId(nxt.id) + ' · ' + fmtClockAmPm(nxt.gaSec);
+  if (nextNote) {
+    const st = shuttleWaveState(isAm);
+    nextNote.textContent = nextWaveId ? ('NEXT: ' + displayId(nextWaveId) + ' · ' + fmtClockAmPm(st.wave.gaSec))
+      : shuttleNoWaveText(isAm, st.reason);
+  }
 
   if (scShuttleRoute === 'all') {
     body.className = 'sc-body sc-has-matrix';
-    body.innerHTML = shuttleScheduleMatrixHtml(isAm, nxt.id) + shuttleScheduleTrainGroupedHtml(isAm, nxt.id);
+    body.innerHTML = shuttleWaveCardHtml(isAm, nextWaveId) + shuttleScheduleMatrixHtml(isAm, nextWaveId) + shuttleScheduleTrainGroupedHtml(isAm, nextWaveId);
   } else {
     body.className = 'sc-body';
-    body.innerHTML = shuttleScheduleSingleRouteHtml(scShuttleRoute, isAm, nxt.id);
+    body.innerHTML = shuttleScheduleSingleRouteHtml(scShuttleRoute, isAm, nextWaveId);
   }
 
   if (autoScroll) {
@@ -5855,40 +6286,44 @@ function setActiveTab(tab, focusTab) {
   }
   if (tab === 'shuttles') {
     shuttleMapPins = true;   // entering Shuttles starts with pins shown
+    shuttleFocus = null;
+    if (typeof window.uiShDrawerSet === 'function') window.uiShDrawerSet(false);
     syncShuttlePinsBtn();
     setShuttlesActive(true);
     syncShuttles();
     tickShuttles();
-    if (map.getZoom() < SHUTTLE_MIN_ZOOM && !shuttleFocus) {
-      saveShuttleView();
-      map.setView([37.4064, -121.9669], 13, { animate: !uiReducedMotion() });
-    }
+    saveShuttleView();
+    fitAllShuttles(false);
+    requestAnimationFrame(() => { if (activeTab === 'shuttles' && !shuttleFocus) fitAllShuttles(false); });
     renderShuttlesTab();
   } else if (tab === 'schedules') {
+    if (typeof window.uiShDrawerSet === 'function') window.uiShDrawerSet(false);
     setShuttlesActive(false);
     syncShuttles();
     tickShuttles();
     renderSchedulesTab(true);
   } else {
+    if (typeof window.uiShDrawerSet === 'function') window.uiShDrawerSet(false);
     setShuttlesActive(false);
     syncShuttles();
     tickShuttles();
+    aceHomeView(false);
     renderRail();
   }
   if (typeof uiRailHandleTitle === 'function') uiRailHandleTitle();
   uiReflowSoon();
 }
 
+// B3: removed dead shuttleFocus assignment
 function jumpToShuttleSchedule(routeId) {
   scMode = 'shuttles';
   scShuttleRoute = routeId || 'all';
   scGrayLine = '';
-  if (routeId && routeId !== 'all') shuttleFocus = routeId;
   setActiveTab('schedules', false);
   renderSchedulesTab(true);
 }
 
-// Bind 3-tab nav, Shuttles tab, and Schedules tab
+// Bind 3-tab nav, Shuttles tab (with Variant A half-height drawer), and Schedules tab
 (function bindV85Ui() {
   const nav = document.getElementById('primaryNav');
   if (nav) nav.addEventListener('click', ev => {
@@ -5896,21 +6331,39 @@ function jumpToShuttleSchedule(routeId) {
     if (b) setActiveTab(b.dataset.tab, false);
   });
 
+  // Phone Shuttles half-height drawer toggle (mirrors Live trains capsule)
+  const shHandle = document.getElementById('shHandle');
+  const shCollapse = document.getElementById('shCollapse');
+  function setShOpen(open) {
+    const on = !!open && uiPhone() && activeTab === 'shuttles';
+    document.body.classList.toggle('sh-open', on);
+    if (shHandle) {
+      shHandle.setAttribute('aria-expanded', on ? 'true' : 'false');
+      shHandle.setAttribute('aria-label', on ? 'Collapse live shuttles drawer' : 'Expand live shuttles drawer');
+    }
+    setTimeout(() => {
+      if (window.map) map.invalidateSize({ pan: false });
+      if (activeTab === 'shuttles' && !shuttleFocus) fitAllShuttles(false);
+      placeTrainLabels();
+    }, 60);
+  }
+  window.uiShDrawerSet = setShOpen;
+  if (shHandle) shHandle.addEventListener('click', () => setShOpen(!document.body.classList.contains('sh-open')));
+  if (shCollapse) shCollapse.addEventListener('click', () => { setShOpen(false); if (shHandle) shHandle.focus({ preventScroll: true }); });
+  if (window.map) map.on('click', () => {
+    if (uiPhone() && activeTab === 'shuttles' && document.body.classList.contains('sh-open')) setShOpen(false);
+  });
+
+  // B1 + B2: Map pins toggle preserves user's selected route filter when toggled Off -> On
   const pins = document.getElementById('shMapPins');
   if (pins) pins.addEventListener('click', () => {
     shuttleMapPins = !shuttleMapPins;
-    if (!shuttleMapPins) { clearShuttleSelection(); hideStopTip(); }
+    if (!shuttleMapPins) { hideStopTip(); if (isShuttleCard(selected)) hideSheet(); }
     syncShuttlePinsBtn();
     syncShuttles();
     tickShuttles();
+    renderShuttlesTab();
     placeTrainLabels();
-  });
-
-  const shZoom = document.getElementById('shZoomGa');
-  if (shZoom) shZoom.addEventListener('click', () => {
-    clearShuttleSelection();
-    saveShuttleView();
-    map.setView([37.4064, -121.9669], 13, { animate: !uiReducedMotion() });
   });
 
   const shChips = document.getElementById('shChipStrip');
@@ -5918,7 +6371,7 @@ function jumpToShuttleSchedule(routeId) {
     const b = ev.target.closest('button[data-rid]');
     if (!b) return;
     const rid = b.dataset.rid;
-    if (rid === 'all') clearShuttleSelection();
+    if (rid === 'all') { clearShuttleSelection(); fitAllShuttles(true); }
     else toggleShuttleRoute(rid);
     renderShuttlesTab();
   });
@@ -5953,14 +6406,6 @@ function jumpToShuttleSchedule(routeId) {
     if (!b) return;
     scShuttleRoute = b.dataset.scRid;
     scGrayLine = '';
-    if (scShuttleRoute !== 'all') {
-      setShuttlesActive(true);
-      shuttleFocus = scShuttleRoute;
-      syncShuttles();
-      applyShuttleFocus();
-    } else if (shuttleFocus) {
-      clearShuttleSelection();
-    }
     renderSchedulesTab(true);
   });
 
