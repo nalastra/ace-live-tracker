@@ -1753,6 +1753,21 @@ if (window.matchMedia) Object.keys(UI_MODE_MQ).forEach(k => {
     border: 1px solid var(--amber-border) !important;
   }
   body.gps-paused .dot-live { background: #D97706 !important; box-shadow: none !important; animation: none !important; }
+  /* V8.6.2 QA: in shuttle view with shuttles out, the pill counts shuttles, so it keeps the emerald live style. */
+  body.gps-paused.sh-pill-live .live-pill {
+    background: #E6F4EC !important; color: #14532D !important;
+    border: 1px solid rgba(20,83,45,0.16) !important;
+  }
+  body.gps-paused.sh-pill-live .dot-live {
+    background: #2E9B57 !important; box-shadow: 0 0 0 0 rgba(46,155,87,.6) !important;
+    animation: pulse 1.8s ease-out infinite !important;
+  }
+  /* ...and with none out it keeps the neutral off-hours style. */
+  body.gps-paused.sh-pill-idle .live-pill {
+    background: #F3F4F6 !important; color: #374151 !important;
+    border: 1px solid #D1D5DB !important;
+  }
+  body.gps-paused.sh-pill-idle .dot-live { background: #9AA3B0 !important; }
 
   /* D2: Amber GPS paused banner + dashed amber stale pins */
   .gps-banner {
@@ -2218,15 +2233,6 @@ if (window.matchMedia) Object.keys(UI_MODE_MQ).forEach(k => {
     font-size: 0.75rem; font-weight: 700; color: var(--muted);
     background: #EFEFF3; padding: 2px 8px; border-radius: 999px; white-space: nowrap;
   }
-  .sc-stop-list { list-style: none; margin: 0; padding: 6px 11px 9px; }
-  .sc-stop-list li {
-    display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
-    padding: 4px 0; border-top: 1px dashed rgba(27,42,74,0.08);
-    font-size: 0.8125rem; font-variant-numeric: tabular-nums;
-  }
-  .sc-stop-list li:first-child { border-top: 0; }
-  .sc-stop-list .st-n { color: var(--navy); font-weight: 600; }
-  .sc-stop-list .st-t { color: var(--navy); font-weight: 800; white-space: nowrap; }
 
   /* S4: Desktop @container matrix (>= 400px rail) */
   .sc-matrix-wrap { display: none; }
@@ -2289,7 +2295,7 @@ if (window.matchMedia) Object.keys(UI_MODE_MQ).forEach(k => {
   }
   .sh-hub-copy { min-width: 0; }
   .sh-hub-title { font-size: 0.8125rem; font-weight: 800; color: var(--navy); line-height: 1.25; }
-  .sh-hub-sub { font-size: 0.75rem; color: var(--muted); line-height: 1.25; margin-top: 1px; }
+  .sh-hub-sub { font-size: 0.75rem; color: var(--muted); line-height: 1.25; margin-top: 1px; text-wrap: balance; }
   .sh-hub-dep {
     flex: none; padding: 4px 8px; border-radius: 999px;
     background: #fff; border: 1px solid rgba(119,41,125,0.24);
@@ -2312,7 +2318,8 @@ if (window.matchMedia) Object.keys(UI_MODE_MQ).forEach(k => {
     font-size: 0.75rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap;
   }
   .sc-wave-main { font-size: 0.8125rem; font-weight: 800; color: var(--navy); font-variant-numeric: tabular-nums; }
-  .sc-wave-sub { font-size: 0.75rem; color: var(--muted); margin-top: 2px; }
+  .sc-line-hdr { font-size: 0.8125rem; font-weight: 800; color: var(--navy); margin: 10px 2px 4px; }
+  .sc-wave-sub { font-size: 0.75rem; color: var(--muted); margin-top: 2px; text-wrap: balance; }
   .sc-rt-tbl {
     width: 100%; border-collapse: collapse; margin-bottom: 12px;
     background: #fff; border: 1px solid rgba(27,42,74,0.12); border-radius: 12px; overflow: hidden;
@@ -2327,7 +2334,7 @@ if (window.matchMedia) Object.keys(UI_MODE_MQ).forEach(k => {
   .sc-rt-tbl th:first-child, .sc-rt-tbl td:first-child { text-align: left; padding-left: 10px; font-weight: 700; color: var(--navy); }
   .sc-rt-tbl th.is-next, .sc-rt-tbl td.is-next { background: #FAF2FC; color: var(--ace-dark); font-weight: 800; }
   .sc-rt-tbl tbody tr:last-child th, .sc-rt-tbl tbody tr:last-child td { border-bottom: 0; }
-  .sh-mx td, .sh-mx th, .sc-stop-list .st-t, .sc-row-time, .stt td { font-variant-numeric: tabular-nums; }
+  .sh-mx td, .sh-mx th, .sc-row-time, .stt td { font-variant-numeric: tabular-nums; }
   .sh-mx thead th.is-next { background: #F5E8F8; color: var(--ace-dark); }
   .sh-mx tbody td.is-next { background: #FAF2FC; color: var(--ace-dark); }
   .mx-cell-t { display: block; font-weight: 800; white-space: nowrap; }
@@ -2862,10 +2869,13 @@ function stopTipOpen() { return !!(stopTip.tip && map.hasLayer(stopTip.tip)); }
 })();
 
 let shuttlesOn = false;
-// Shuttle lines, stops and dots exist on the map only while the Shuttles tab is active.
-// body[data-tab] is the tab source of truth.
+// V8.6.2: the map is in shuttle view on the Shuttles tab and on Schedules -> Shuttles.
+function shuttleMapView() {
+  return activeTab === 'shuttles' || (activeTab === 'schedules' && scMode === 'shuttles');
+}
+// Shuttle lines, stops and dots exist on the map only in shuttle view.
 function shuttlesShownOnMap() {
-  return shuttlesOn && document.body.dataset.tab === 'shuttles';
+  return shuttlesOn && shuttleMapView();
 }
 function syncShuttles() {
   const z = map.getZoom();
@@ -5155,9 +5165,28 @@ function renderRail() {
 }
 // v8.1 pill: trains with live GPS (lost trains collapsed to a note are not counted);
 // timetable-only trains are never called "event".
+// V8.6.2: live shuttles = shuttles out on the published timetable right now (the same list
+// that draws the "· Live" shuttle dots and gives the route cards their "Live" status).
+function liveShuttleCount() {
+  return scheduledShuttlesNow(new Date(nowMs())).length;
+}
 function updateLivePill() {
   const el = document.getElementById('liveText');
-  if (!el || pillHolding) return;
+  if (!el) return;
+  if (shuttleMapView()) {
+    const n = liveShuttleCount();
+    const weekend = shuttlePacific(new Date(nowMs())).weekend;
+    // Narrow widths: short off-hours wording so the "Shuttles"/"Schedules" title never truncates.
+    const narrow = window.innerWidth <= 640;
+    const st = n ? n + ' live' : (weekend ? (narrow ? 'Weekdays' : 'Weekday service') : (narrow ? '0 live' : 'No shuttles running'));
+    if (el.textContent !== st) el.textContent = st;
+    document.body.classList.toggle('pill-idle', !n);
+    document.body.classList.toggle('sh-pill-live', !!n);
+    document.body.classList.toggle('sh-pill-idle', !n);
+    return;
+  }
+  document.body.classList.remove('sh-pill-live', 'sh-pill-idle');
+  if (pillHolding) { if (gpsPaused) syncGpsBanner(); return; }
   const lostKeys = new Set(gridLast.lostKeys || []);
   const trains = (window._trains || []).filter(t => !t.shuttle);
   const live = trains.filter(t => !t.scheduled && !isLeftover(t) && !lostKeys.has(liveMatchKey(t.id)) && fixAgeS(t) <= EST_MAX_AGE_S);
@@ -5545,10 +5574,13 @@ function uiReflow() {
   uiLayout();
   map.invalidateSize({ pan: false });
   const sz = map.getSize();
-  if (activeTab === 'shuttles' && !shuttleFocus && (changed || !uiHome || sz.x !== uiHome.w || sz.y !== uiHome.h)) fitAllShuttles(false);
+  const resized = changed || !uiHome || sz.x !== uiHome.w || sz.y !== uiHome.h;
+  if (activeTab === 'shuttles' && !shuttleFocus && resized) fitAllShuttles(false);
+  else if (activeTab === 'schedules' && scMode === 'shuttles' && resized) fitScheduleShuttleMap();
   else if (uiHomeFollow && (changed || !uiHome || sz.x !== uiHome.w || sz.y !== uiHome.h)) aceHomeView(false);
   placeTrainLabels();
   if (shuttlesOn) fitShuttleMenuRows();
+  updateLivePill();
 }
 function uiReflowSoon() { clearTimeout(uiReflowT); uiReflowT = setTimeout(uiReflow, 120); }
 // Legend: "Last known position" shows only while a lost train's dashed box is on screen.
@@ -6158,6 +6190,35 @@ function shuttleScheduleTrainGroupedHtml(isAm, nextId) {
   return h + '</div>';
 }
 
+// V8.6.2: one stop-by-wave grid for a route (or one Gray line). Stop rows follow the run with
+// every run's stops together; a run that skips a stop shows an em dash.
+function shuttleRouteGridHtml(runs, nextId) {
+  if (!runs.length) return '';
+  // Rows are the union of every run's stops, so a stop served by only some runs (Gray Line 2 PM:
+  // Evelyn & Holly Terrace on ACE06/ACE08) keeps its place in route order.
+  const stops = runs.reduce((a, r) => ((r.stops || []).length > a.length ? r.stops : a), []).map(st => st.slice());
+  runs.forEach(r => (r.stops || []).forEach((st, i) => {
+    if (stops.some(x => x[0] === st[0])) return;
+    const prev = i > 0 ? stops.findIndex(x => x[0] === r.stops[i - 1][0]) : -1;
+    if (prev >= 0) { stops.splice(prev + 1, 0, st.slice()); return; }
+    const next = i + 1 < r.stops.length ? stops.findIndex(x => x[0] === r.stops[i + 1][0]) : -1;
+    stops.splice(next >= 0 ? next : stops.length, 0, st.slice());
+  }));
+  let h = '<table class="sc-rt-tbl"><thead><tr><th scope="col">Stop</th>' +
+    runs.map(r => '<th scope="col" class="' + (r.train === nextId ? 'is-next' : '') + '">' + gridEsc(r.train.replace(/^ACE/, '')) + '</th>').join('') +
+    '</tr></thead><tbody>';
+  stops.forEach(st => {
+    h += '<tr><th scope="row">' + gridEsc(st[0]) + '</th>' +
+      runs.map(r => {
+        const hit = (r.stops || []).find(x => x[0] === st[0]);
+        return '<td class="' + (r.train === nextId ? 'is-next' : '') + '">' + (hit ? fmtClockCompact(hit[1]) : '—') + '</td>';
+      }).join('') + '</tr>';
+  });
+  return h + '</tbody></table>';
+}
+
+// Single-route schedule: hub wave card, route header, then the timetable grid(s) only. The
+// stacked per-train stop lists that repeated the grid were removed in V8.6.2.
 function shuttleScheduleSingleRouteHtml(routeId, isAm, nextId) {
   const s = (ACE_EMBEDDED_SCHEDULES.shuttles || []).find(x => x.id === routeId);
   if (!s) return '';
@@ -6168,38 +6229,18 @@ function shuttleScheduleSingleRouteHtml(routeId, isAm, nextId) {
     '<span class="swatch-dot' + (s.outline ? ' swatch-outline' : '') + '" style="background:' + gridEsc(s.color) + ';width:12px;height:12px"></span>' +
     '<div><h3>' + gridEsc(s.name) + ' · ' + gridEsc(s.fullArea) + '</h3></div>' +
     '</div><span class="sc-vta-code">VTA ' + gridEsc(s.vta) + '</span></div>';
-  const uniqTrains = [];
-  runs.forEach(r => { if (!uniqTrains.some(x => x.train === r.train && x.line === r.line)) uniqTrains.push(r); });
-  if (uniqTrains.length >= 2 && uniqTrains.length <= 4) {
-    const baseStops = uniqTrains[0].stops || [];
-    h += '<table class="sc-rt-tbl"><thead><tr><th scope="col">Stop</th>' +
-      uniqTrains.map(r => '<th scope="col" class="' + (r.train === nextId ? 'is-next' : '') + '">' + gridEsc(r.train.replace(/^ACE/, '')) + '</th>').join('') +
-      '</tr></thead><tbody>';
-    baseStops.forEach((st, idx) => {
-      h += '<tr><th scope="row">' + gridEsc(st[0]) + '</th>' +
-        uniqTrains.map(r => {
-          const hit = (r.stops || []).find(x => x[0] === st[0]) || (r.stops || [])[idx];
-          return '<td class="' + (r.train === nextId ? 'is-next' : '') + '">' + (hit ? fmtClockCompact(hit[1]) : '—') + '</td>';
-        }).join('') + '</tr>';
+  const uniq = [];
+  runs.forEach(r => { if (!uniq.some(x => x.train === r.train && x.line === r.line)) uniq.push(r); });
+  const lines = [...new Set(uniq.map(r => r.line || ''))].sort();
+  if (lines.length > 1) {
+    // Gray "All Gray": one grid per line.
+    lines.forEach(ln => {
+      h += '<div class="sc-line-hdr">' + gridEsc(s.name + (ln ? ' · ' + ln : '')) + '</div>' +
+        shuttleRouteGridHtml(uniq.filter(r => (r.line || '') === ln), nextId);
     });
-    h += '</tbody></table>';
+  } else {
+    h += shuttleRouteGridHtml(uniq, nextId);
   }
-  runs.forEach(r => {
-    const ga = trainGaSec(r.train);
-    const isNext = r.train === nextId;
-    const lineTag = r.line ? (' · ' + r.line) : '';
-    h += '<section class="sc-train-group' + (isNext ? ' is-next' : '') + '" data-tg="' + gridEsc(r.train) + '">' +
-      '<div class="sc-tg-head">' +
-        '<span class="sc-tg-badge">' + gridEsc(displayId(r.train)) + '</span>' +
-        '<div class="sc-tg-times">' +
-          '<b>' + (isAm ? 'Train arrives ' : 'Train departs ') + fmtClockAmPm(ga) + gridEsc(lineTag) + '</b>' +
-          '<span>' + fmtClockAmPm(r.stops[0][1]) + ' → ' + fmtClockAmPm(r.stops[r.stops.length - 1][1]) + '</span>' +
-        '</div>' +
-        (isNext ? '<span class="tbadge next">Next</span>' : '') +
-      '</div><ul class="sc-stop-list">' +
-      r.stops.map(st => '<li><span class="st-n">' + gridEsc(st[0]) + '</span><span class="st-t">' + fmtClockAmPm(st[1]) + '</span></li>').join('') +
-      '</ul></section>';
-  });
   return h;
 }
 
@@ -6269,7 +6310,7 @@ function renderSchedulesTab(autoScroll) {
   }
 
   if (autoScroll) {
-    const target = body.querySelector('.sc-train-group.is-next');
+    const target = body.querySelector('.sc-train-group.is-next, table.sc-rt-tbl th.is-next');
     if (target && target.scrollIntoView) target.scrollIntoView({ block: 'nearest' });
   }
 }
@@ -6293,35 +6334,73 @@ function setActiveTab(tab, focusTab) {
   if (titleEl) {
     titleEl.textContent = tab === 'shuttles' ? 'Shuttles' : (tab === 'schedules' ? 'Schedules' : 'Live Tracker');
   }
+  if (typeof window.uiShDrawerSet === 'function') window.uiShDrawerSet(false);
   if (tab === 'shuttles') {
     shuttleFocus = null;
-    if (typeof window.uiShDrawerSet === 'function') window.uiShDrawerSet(false);
     setShuttlesActive(true);
-    syncShuttles();
-    tickShuttles();
     saveShuttleView();
     fitAllShuttles(false);
     requestAnimationFrame(() => { if (activeTab === 'shuttles' && !shuttleFocus) fitAllShuttles(false); });
     renderShuttlesTab();
   } else if (tab === 'schedules') {
-    if (typeof window.uiShDrawerSet === 'function') window.uiShDrawerSet(false);
-    setShuttlesActive(false);
-    syncShuttles();
-    tickShuttles();
     renderSchedulesTab(true);
+    syncScheduleMapView(true);
   } else {
-    if (typeof window.uiShDrawerSet === 'function') window.uiShDrawerSet(false);
     setShuttlesActive(false);
     syncShuttles();
     tickShuttles();
     aceHomeView(false);
     renderRail();
   }
+  updateLivePill();
   if (typeof uiRailHandleTitle === 'function') uiRailHandleTitle();
   uiReflowSoon();
 }
 
 // B3: removed dead shuttleFocus assignment
+// V8.6.2: on the Schedules tab the map follows the sub-tab. Shuttles: shuttle view, with the
+// selected route focused (other routes dimmed) or all 8 fitted. Trains: corridor view, 0 shuttles.
+let schedShuttleMapKey = null;
+function syncScheduleMapView(force) {
+  if (activeTab !== 'schedules') { schedShuttleMapKey = null; return; }
+  if (scMode !== 'shuttles') {
+    const wasShuttle = shuttlesOn;
+    setShuttlesActive(false);
+    syncShuttles();
+    tickShuttles();
+    if (wasShuttle) aceHomeView(false);
+    schedShuttleMapKey = null;
+    updateLivePill();
+    return;
+  }
+  saveShuttleView();
+  setShuttlesActive(true);
+  const want = scShuttleRoute !== 'all' ? scShuttleRoute : null;
+  if (shuttleFocus !== want) {
+    if (isShuttleCard(selected)) closeSheet();
+    shuttleFocus = want;
+  }
+  syncShuttles();
+  tickShuttles();
+  applyShuttleFocus();
+  paintShuttleDots(window._shuttles || []);
+  const key = want || 'all';
+  if (force || key !== schedShuttleMapKey) fitScheduleShuttleMap();
+  schedShuttleMapKey = key;
+  renderShuttlesTab();
+  updateLivePill();
+}
+function fitScheduleShuttleMap() {
+  const meta = shuttleFocus ? ACE_SHUTTLES.find(x => x.id === shuttleFocus) : null;
+  if (meta && meta._line) {
+    map.invalidateSize({ pan: false });
+    // No animation: a quick chip change could otherwise interrupt a pan and leave the previous view.
+    map.fitBounds(meta._line.getBounds(), { ...shuttleFitOptions(), animate: false });
+  } else {
+    fitAllShuttles(false);
+  }
+}
+
 function jumpToShuttleSchedule(routeId) {
   scMode = 'shuttles';
   scShuttleRoute = routeId || 'all';
@@ -6384,6 +6463,7 @@ function jumpToShuttleSchedule(routeId) {
     if (!b) return;
     scMode = b.dataset.m;
     renderSchedulesTab(true);
+    syncScheduleMapView(false);
   });
 
   const scDirSeg = document.getElementById('scDirSeg');
@@ -6401,6 +6481,7 @@ function jumpToShuttleSchedule(routeId) {
     scShuttleRoute = b.dataset.scRid;
     scGrayLine = '';
     renderSchedulesTab(true);
+    syncScheduleMapView(false);
   });
 
   const scGray = document.getElementById('scGraySub');
@@ -6421,6 +6502,7 @@ function jumpToShuttleSchedule(routeId) {
     scShuttleRoute = rid;
     scGrayLine = rid === 'gray' ? ln : '';
     renderSchedulesTab(true);
+    syncScheduleMapView(false);
   });
 })();
 
@@ -6442,6 +6524,8 @@ function unifiedTick() {
     if (shuttlesOn) tickShuttles();
     tickClockText();
     if (gpsPaused) syncGpsBanner();
+    // V8.6.2: in shuttle view the pill shows the shuttle count, also while train GPS is paused.
+    if (shuttleMapView()) updateLivePill();
   });
 }
 function startUnifiedLoops() {
