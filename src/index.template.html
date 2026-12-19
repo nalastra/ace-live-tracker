@@ -670,6 +670,69 @@ svg.leaflet-image-layer.leaflet-interactive path {
 		}
 	}
 
+
+  /* ==== V8.6.3: Schedules scrolls as one sheet; compact 2-row route chips ==== */
+  /* Only the Trains | Shuttles switcher stays pinned; AM/PM, route chips, Gray sub-line and the
+     status row live in .sc-scroll together with #scBody and scroll away with the schedule. */
+  .sc-pinned { padding: 10px 12px; }
+  .sc-scroll {
+    flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden;
+    -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+  }
+  .sc-scroll-controls { flex: none; }
+  .sc-scroll > .sc-body { overflow: visible; min-height: 0; flex: none; }
+  /* Route chips: tighter padding/gap/type so All + 8 routes wrap 5 + 4 on rails >= 334 px (>= 360 px phones). */
+  #scChipStrip { gap: 4px; row-gap: 6px; }
+  #scChipStrip .route-chip { min-height: 44px; padding: 0 5px; gap: 5px; font-size: 0.75rem; }
+  @media (max-width: 640px) {
+    /* Slimmer pinned switcher on phones; buttons keep a 44 px tap height. */
+    .sc-pinned { padding: 6px 12px; }
+    .sc-scroll-controls { padding-top: 8px; gap: 6px; }
+  }
+  /* ==== V8.6.3 item 5: Trains "All stations" drawer scrolls as one body ==== */
+  /* Direction toggle and legend live in #gridScroll with the station grid, so only the slim
+     drawer header (All stations + Hide) stays pinned. */
+  .grid-scroll {
+    flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden;
+    -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+  }
+  .grid-scroll > .seg { margin: 8px 12px 4px; }
+  .grid-scroll > .gridwrap { overflow: visible; flex: none; min-height: 0; }
+  .grid-scroll > .p-foot { border-top: 0; margin-top: 4px; }
+  @media (max-width: 640px) {
+    /* Compact single-line Westbound / Eastbound bar (>= 44 px tap height). */
+    .grid-scroll > .seg { margin: 6px 12px 2px; padding: 2px; }
+    .grid-scroll > .seg button { flex-direction: row; gap: 5px; min-height: 44px; padding: 4px 6px; white-space: nowrap; }
+    .grid-scroll > .p-foot { padding: 6px 8px 8px; }
+    :where(html[data-ui="sheet"]) body[data-tab="trains"].rail-open .rail-handle-wrap { padding-bottom: 0; }
+  }
+  @media (max-width: 340px) {
+    .grid-scroll > .seg button { gap: 4px; padding: 4px 4px; }
+    .grid-scroll > .seg button .d { font-size: 12px; }
+    .grid-scroll > .seg button .t { font-size: 10.5px; }
+  }
+  /* ==== V8.6.3 item 5b: Shuttles drawer hub banner scrolls with the route cards ==== */
+  .sh-scroll { display: contents; }
+  @media (max-width: 640px) {
+    :where(html[data-ui="sheet"]) .sh-scroll {
+      display: block; flex: 1 1 auto; min-height: 0; overflow-y: auto;
+      -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+    }
+    :where(html[data-ui="sheet"]) .sh-scroll > .sh-hub-banner { margin: 8px 12px 0; }
+    :where(html[data-ui="sheet"]) .sh-scroll > .sh-cards { overflow: visible; flex: none; }
+    :where(html[data-ui="sheet"]) #paneShuttles .sh-head { padding-top: 6px; padding-bottom: 6px; }
+    :where(html[data-ui="sheet"]) #paneShuttles .sh-title-row { margin-bottom: 0; }
+    /* Empty (kicker/title hidden) panel head on the phone Trains drawer takes no room. */
+    :where(html[data-ui="sheet"]) body[data-tab="trains"].rail-open #gridPanel > .p-head { display: none; }
+  }
+  /* Short phone Trains drawer: compact station rows and column header so 3+ rows show before
+     scrolling and 5+ once the direction bar scrolls away. Tap targets stay >= 40 px. */
+  @media (max-width: 640px) {
+    :where(html[data-ui="sheet"]) #gridwrap .tt tbody td { height: 36px; }
+    :where(html[data-ui="sheet"]) #gridwrap .tt td .cell { padding: 2px 0; }
+    :where(html[data-ui="sheet"]) #gridwrap .tt .th-btn { min-height: 40px; padding: 4px 1px 3px; }
+    :where(html[data-ui="sheet"]) #gridwrap .tt thead th { padding-top: 4px; padding-bottom: 3px; }
+  }
 </style>
 <script>
 // Layout breakpoints, defined once. uiModeSync() puts the mode on <html data-ui>:
@@ -1747,6 +1810,8 @@ if (window.matchMedia) Object.keys(UI_MODE_MQ).forEach(k => {
     background: #E6F4EC; color: #14532D; border: 1px solid rgba(20,83,45,0.16);
   }
   body.pill-idle .live-pill { display: inline-flex !important; background: #F3F4F6; color: #374151; border-color: #D1D5DB; }
+  /* V8.6.3: off-hours shuttle pill (0 live / Weekdays) gets a neutral gray dot, not the green live dot. */
+  body.sh-pill-idle .dot-live { background: #6B7280; box-shadow: none; animation: none; }
   body.gps-paused .live-pill {
     display: inline-flex !important;
     background: var(--amber-bg) !important; color: var(--amber-ink) !important;
@@ -2474,17 +2539,19 @@ if (window.matchMedia) Object.keys(UI_MODE_MQ).forEach(k => {
               <h2 class="p-title" id="pTitle">All stations</h2>
               <div class="p-clock" id="pClock"></div>
             </div>
+          </div>
+          <div class="grid-scroll" id="gridScroll">
             <div class="seg" role="group" aria-label="Direction" id="gridSeg">
               <button type="button" data-d="wb" aria-pressed="true"><span class="d">Westbound</span><span class="t">to San Jose</span></button>
               <button type="button" data-d="eb" aria-pressed="false"><span class="d">Eastbound</span><span class="t">to Stockton</span></button>
             </div>
-          </div>
-          <div class="gridwrap" id="gridwrap"></div>
-          <div class="p-foot" id="pFoot">
+            <div class="gridwrap" id="gridwrap"></div>
+            <div class="p-foot" id="pFoot">
             <span class="k"><span class="sw" aria-hidden="true"></span>Next stop</span>
             <span class="k"><span class="ps">Gray</span> = departed</span>
             <span class="k"><span class="pe">est.</span> = projected arrival</span>
             <span class="k" id="pFootLost" hidden><span class="sw sw-lost" aria-hidden="true"></span>Last known position</span>
+            </div>
           </div>
           <div class="attr-slot" id="attrSlot"></div>
         </section>
@@ -2504,39 +2571,45 @@ if (window.matchMedia) Object.keys(UI_MODE_MQ).forEach(k => {
               <div class="sh-head-actions">
                 <button type="button" class="sh-all8" id="shShowAll" hidden aria-label="Show all 8 shuttle routes">← All 8</button>
                 <button type="button" class="sh-collapse" id="shCollapse" aria-label="Collapse live shuttles drawer" aria-controls="shPane">Hide ▾</button>
-              </div>
+                </div>
             </div>
+          </div>
+          <div class="sh-scroll" id="shScroll">
             <div class="sh-hub-banner" id="shHubBanner" role="status">
               <div class="sh-hub-copy">
                 <div class="sh-hub-title" id="shHubTitle">All 8 shuttles meet ACE 03</div>
                 <div class="sh-hub-sub" id="shHubSub"></div>
-              </div>
+                </div>
               <span class="sh-hub-dep" id="shHubDep">Dep. 7:31</span>
             </div>
+            <div class="sh-cards" id="shCardsList"></div>
           </div>
-          <div class="sh-cards" id="shCardsList"></div>
         </section>
       </div>
       <div class="tab-pane" id="paneSchedules" role="tabpanel" aria-labelledby="tabBtnSchedules" hidden>
         <section class="sc-pane" aria-label="Weekday Schedules">
-          <div class="sc-controls">
+          <div class="sc-controls sc-pinned">
             <div class="sc-mode-seg" id="scModeSeg" role="group" aria-label="Schedule type">
               <button type="button" data-m="trains" aria-pressed="false">Trains</button>
               <button type="button" data-m="shuttles" aria-pressed="true">Shuttles</button>
             </div>
-            <div class="sc-dir-seg" id="scDirSeg" role="group" aria-label="Direction"></div>
-            <div class="chip-strip" id="scChipStrip" role="group" aria-label="Filter shuttle schedule route"></div>
-            <div class="sc-subline-seg" id="scGraySub" role="group" aria-label="Gray shuttle line" hidden>
-              <button type="button" data-line="" aria-pressed="true">All Gray</button>
-              <button type="button" data-line="Line 1" aria-pressed="false">Line 1</button>
-              <button type="button" data-line="Line 2" aria-pressed="false">Line 2</button>
-            </div>
-            <div class="sc-meta-bar">
-              <span id="scNextNote">Weekday schedule</span>
-              <span class="offline-pill">✓ Offline ready</span>
-            </div>
           </div>
-          <div class="sc-body" id="scBody"></div>
+          <div class="sc-scroll" id="scScroll">
+            <div class="sc-controls sc-scroll-controls">
+              <div class="sc-dir-seg" id="scDirSeg" role="group" aria-label="Direction"></div>
+              <div class="chip-strip" id="scChipStrip" role="group" aria-label="Filter shuttle schedule route"></div>
+              <div class="sc-subline-seg" id="scGraySub" role="group" aria-label="Gray shuttle line" hidden>
+                <button type="button" data-line="" aria-pressed="true">All Gray</button>
+                <button type="button" data-line="Line 1" aria-pressed="false">Line 1</button>
+                <button type="button" data-line="Line 2" aria-pressed="false">Line 2</button>
+              </div>
+              <div class="sc-meta-bar">
+                <span id="scNextNote">Weekday schedule</span>
+                <span class="offline-pill">✓ Offline ready</span>
+              </div>
+            </div>
+            <div class="sc-body" id="scBody"></div>
+          </div>
         </section>
       </div>
     </div>
@@ -2634,6 +2707,23 @@ setTimeout(openAtHome, 400);
     hideStopTip();
     clearShuttleSelection();
     shuttleSavedView = null;
+    // V8.6.3: in shuttle view Home returns to the overall 8-shuttle view, never the ACE corridor.
+    if (shuttleMapView()) {
+      shuttleFocus = null;
+      if (activeTab === 'schedules') {
+        scShuttleRoute = 'all';
+        scGrayLine = '';
+        renderSchedulesTab(false);
+        schedShuttleMapKey = 'all';
+      }
+      applyShuttleFocus();
+      syncShuttles();
+      paintShuttleDots(window._shuttles || []);
+      renderShuttlesTab();
+      fitAllShuttles(true);
+      uiHomeFollow = false;
+      return;
+    }
     aceHomeView(true);
   });
 })();
@@ -5146,7 +5236,10 @@ function renderRail() {
     gridLast.lostKeys = model.wb.lost.concat(model.eb.lost).map(c => liveMatchKey(c.id));
     model.wb.lost.concat(model.eb.lost).forEach(c => { gridLast.cols[liveMatchKey(c.id)] = c; });
     const sk = dir + '|' + cols.map(c => c.id + ':' + c.kind).join(',');
-    if (sk !== gridScrollKey) { gridScrollKey = sk; wrap.scrollTop = 0; wrap.scrollLeft = 0; }
+    if (sk !== gridScrollKey) {
+      gridScrollKey = sk; wrap.scrollTop = 0; wrap.scrollLeft = 0;
+      const gs = document.getElementById('gridScroll'); if (gs) gs.scrollTop = 0;
+    }
   }
   updateLivePill();
   if (cols && cols.length && cols.length < 4 && html === gridWideMiss) html = gridTableHtml(cols, west, true) + gridLostHtml((gridModelCache || {}).lost);
@@ -6257,6 +6350,12 @@ function renderSchedulesTab(autoScroll) {
     b.setAttribute('aria-pressed', b.dataset.m === scMode ? 'true' : 'false');
   });
 
+  if (autoScroll) {
+    // V8.6.3: the controls scroll with the schedule, so a freshly opened/switched view starts at the top.
+    const sc = document.getElementById('scScroll');
+    if (sc) sc.scrollTop = 0;
+  }
+
   if (scMode === 'trains') {
     const dir = scTrainDirNow();
     dirSeg.innerHTML =
@@ -6309,10 +6408,6 @@ function renderSchedulesTab(autoScroll) {
     body.innerHTML = shuttleScheduleSingleRouteHtml(scShuttleRoute, isAm, nextWaveId);
   }
 
-  if (autoScroll) {
-    const target = body.querySelector('.sc-train-group.is-next, table.sc-rt-tbl th.is-next');
-    if (target && target.scrollIntoView) target.scrollIntoView({ block: 'nearest' });
-  }
 }
 
 // ---- Primary 3-Tab Switcher ----
