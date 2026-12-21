@@ -2166,7 +2166,18 @@ if (window.matchMedia) Object.keys(UI_MODE_MQ).forEach(k => {
   }
   :where(html[data-ui="desk"]) .tab-btn { flex-direction: row; gap: 6px; font-size: 0.875rem; }
   :where(html[data-ui="desk"]) .rail-handle-wrap { display: none !important; }
-  :where(html[data-ui="desk"]) .sheet { max-width: calc(100% - var(--rail-w) - 28px) !important; }
+  /* V8.6.8: .sheet sets left and right, so a max-width alone still stretched the card across
+     the whole map (and on landscape under #rail). Desktop and landscape get a compact card
+     anchored bottom-left, at most 380 px wide and always left of #rail. Phone (sheet) and
+     unfolded (fold) layouts keep their own rules. */
+  :where(html[data-ui="desk"], html[data-ui="land"]) .sheet {
+    left: max(16px, env(safe-area-inset-left)) !important; right: auto !important;
+    width: min(380px, calc(100vw - var(--rail-w) - 32px)) !important;
+    max-width: min(380px, calc(100vw - var(--rail-w) - 32px)) !important;
+  }
+  :where(html[data-ui="desk"]) .sheet { bottom: 16px; }
+  :where(html[data-ui="land"]) .sheet { left: max(10px, env(safe-area-inset-left)) !important; }
+  :where(html[data-ui="land"]) .sheet .meta { grid-template-columns: 1fr 1fr !important; }
   .hinge-gutter { display: none; }
 
   /* Panel inside rail */
@@ -3564,22 +3575,28 @@ function shuttleOnRoutePoint(t) {
 function shuttleIcon(html) {
   return L.divIcon({ className: '', html, iconSize: [0, 0], iconAnchor: [0, 0] });
 }
+// V8.6.8: a dot or "Live" badge tap never clears the route. On the route that is already
+// focused it opens (or keeps) that shuttle's card and leaves the zoom and centre alone.
+function openShuttleCardFor(t) {
+  const drawerOpen = uiPhone() && activeTab === 'shuttles' && document.body.classList.contains('sh-open');
+  if (drawerOpen) return;
+  const meta = ACE_SHUTTLES.find(s => s.id === t.route);
+  if (t.anchor) { if (meta) showShuttleRouteSheet(meta); }
+  else showShuttleSheet(t);
+  revealShuttle(t);
+}
 function onShuttleDotTap(t, tapPt) {
   hideStopTip();
   if (shuttleOverlapTap(t, tapPt)) return;
-  if (shuttleFocus === t.route) {
-    clearShuttleSelection();
-    if (activeTab === 'shuttles') fitAllShuttles(true);
-  } else {
-    selectShuttleRoute(t.route, t, false);
-  }
+  if (shuttleFocus === t.route) openShuttleCardFor(t);
+  else selectShuttleRoute(t.route, t, false);
   if (typeof renderShuttlesTab === 'function') renderShuttlesTab();
 }
 // V8.6.4 F1: dots stay on their own route lines, so near Great America several dots can share
 // one tap area and the top marker would take a tap meant for a dot under it. A tap whose point
 // is within SHUTTLE_OVERLAP_PX of dots of more than one route opens a chooser listing exactly
 // those routes. One route keeps the old behaviour; if the focused route is among them, the tap
-// clears the focus as before.
+// (V8.6.8: a tap on the focused route no longer clears it; see onShuttleDotTap.)
 const SHUTTLE_OVERLAP_PX = 22;
 let shuttlePickPopup = null;
 let shuttlePickReturn = null;
@@ -3612,17 +3629,14 @@ function shuttleRoutesNear(pt) {
   });
   return ACE_SHUTTLES.filter(s => byRoute[s.id]).map(s => ({ meta: s, dot: byRoute[s.id] }));
 }
-// Returns true when the tap was handled here (chooser opened or focus cleared).
+// Returns true when the tap was handled here (chooser opened).
+// V8.6.8: while a route is focused the other routes' dots are dimmed and take no taps, so a
+// tap near the focused dot is a tap on that route: it falls through to onShuttleDotTap,
+// which opens the card. With no route focused, dots of two or more routes open the chooser.
 function shuttleOverlapTap(t, tapPt) {
   const pt = tapPt || map.latLngToContainerPoint(shuttleOnRoutePoint(t));
   const near = shuttleRoutesNear(pt);
-  if (shuttleFocus && near.some(n => n.meta.id === shuttleFocus)) {
-    closeShuttlePicker();
-    clearShuttleSelection();
-    if (activeTab === 'shuttles') fitAllShuttles(true);
-    if (typeof renderShuttlesTab === 'function') renderShuttlesTab();
-    return true;
-  }
+  if (shuttleFocus && near.some(n => n.meta.id === shuttleFocus)) { closeShuttlePicker(); return false; }
   if (near.length < 2) { closeShuttlePicker(); return false; }
   openShuttlePicker(pt, near);
   return true;
@@ -3780,7 +3794,7 @@ function paintShuttleDots(list) {
       mk._key = key;
       // Leaflet reports a marker click at the marker's own latLng, so read the real tap point
       // from the DOM event (overlapping dots: the tap may land off the top marker's centre).
-      mk.on('click', ev => onShuttleDotTap(mk._shuttle, shuttleEventPoint(ev)));
+      mk.on('click', ev => { L.DomEvent.stopPropagation(ev); onShuttleDotTap(mk._shuttle, shuttleEventPoint(ev)); });
       mk.on('keydown', ev => {
         const e = ev.originalEvent;
         if (e.key !== 'Enter' && e.key !== ' ') return;
