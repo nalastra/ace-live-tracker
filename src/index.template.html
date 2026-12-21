@@ -2236,6 +2236,7 @@ if (window.matchMedia) Object.keys(UI_MODE_MQ).forEach(k => {
   .sh-card-meta {
     font-size: 0.75rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
+  .sh-card-meta.sh-meta-act { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.25; }
   .sh-card-eta {
     font-size: 0.875rem; font-weight: 800; color: var(--navy); white-space: nowrap;
     font-variant-numeric: tabular-nums; flex: none;
@@ -2509,6 +2510,30 @@ if (window.matchMedia) Object.keys(UI_MODE_MQ).forEach(k => {
   /* Phone drawer: tighter route rows so 4 of the 8 routes show without scrolling. */
   :where(html[data-ui="sheet"]) #paneShuttles .sh-cards { gap: 6px; padding-top: 8px; }
   :where(html[data-ui="sheet"]) #paneShuttles .sh-card { min-height: 54px; padding-top: 4px; padding-bottom: 4px; }
+
+  /* V8.6.9: iPhone Duo cover screen portrait (passport shape: 500x728, 390x600; aspect 3/5..1/1, width <= 560),
+     in Safari and standalone alike. The Duo status capsule sits at the top right (x >= 405 at 500 wide,
+     x >= 310 at 390). Only the top bar and the banners directly under it give up their right end;
+     the header stays top-left and the map and drawer keep full width. Tall phones (390x844, aspect < 3/5) are not matched. */
+  @media (orientation: portrait) and (max-width: 560px) and (min-aspect-ratio: 3/5) and (max-aspect-ratio: 1/1) {
+    header { padding-right: max(104px, env(safe-area-inset-right)) !important; }
+    #gpsBanner { right: 104px; }
+    .ops-banner { left: 10px; right: 104px; transform: none; max-width: none; }
+    .tile-offline-pill { max-width: calc(100% - 64px - 104px); }
+  }
+  @media (orientation: portrait) and (max-width: 420px) and (min-aspect-ratio: 3/5) and (max-aspect-ratio: 1/1) {
+    header { padding-right: max(88px, env(safe-area-inset-right)) !important; }
+    #gpsBanner { right: 88px; }
+    .ops-banner { right: 88px; }
+    .tile-offline-pill { max-width: calc(100% - 64px - 88px); }
+    /* 390-wide cover: the narrowed bar keeps "Scheduled times" whole by scaling the logo down (as phones < 360 do),
+       and the narrowed GPS banner shows its short wording beside "Auto-retrying" on one line. */
+    .topbar img { height: 15px !important; }
+    .gps-banner .gps-long { display: none; }
+    .gps-banner .gps-retry { display: inline; }
+    .gps-banner .gps-short { display: inline; }
+    .gps-banner { padding: 6px 10px; white-space: nowrap; }
+  }
 </style>
 </head>
 <body data-tab="trains">
@@ -5529,6 +5554,8 @@ function renderRail() {
   uiLegendSync();
   // Keep an open timetable drawer's Live / Next badges current.
   if (activeTab === 'schedules' && typeof renderSchedulesTab === 'function') renderSchedulesTab();
+  // V8.6.9: the Shuttles drawer follows the clock (active run, next stop); setDrawerHtml skips unchanged markup.
+  if (activeTab === 'shuttles' && typeof renderShuttlesTab === 'function') renderShuttlesTab();
 }
 // v8.1 pill: trains with live GPS (lost trains collapsed to a note are not counted);
 // timetable-only trains are never called "event".
@@ -6320,6 +6347,65 @@ function trainGaSec(trainId) {
   const st = tr.stops.find(x => /great america/i.test(x[0]));
   return st ? st[1] : tr.stops[0][1];
 }
+// V8.6.9: shuttle waves by the shuttle runs themselves. Each ACE_SHUTTLE_TRIPS trip is matched
+// to its timetable run (same route, same first-stop time) to get its ACE train. A wave is active
+// from its first shuttle departure until its last shuttle stop. AM loops run ~30 min after the
+// train's Great America time, so shuttleWaveState() (which rolls over 300 s after it) moves on
+// while the wave is still running; the drawer then stays on the active wave (shuttleShownWave).
+let shuttleWaveRunsCache = null;
+function shuttleWaveRuns() {
+  if (shuttleWaveRunsCache) return shuttleWaveRunsCache;
+  const runOf = {};
+  (ACE_EMBEDDED_SCHEDULES.shuttles || []).forEach(s => {
+    [['am', s.am], ['pm', s.pm]].forEach(([half, runs]) => (runs || []).forEach(r => {
+      if (r.stops && r.stops.length) runOf[s.id + '|' + r.stops[0][1]] = { train: r.train, isAm: half === 'am' };
+    }));
+  });
+  const waves = {};
+  ACE_SHUTTLE_TRIPS.forEach(tr => {
+    if (!tr.s || !tr.s.length) return;
+    const start = tr.s[0][0], end = tr.s[tr.s.length - 1][0];
+    const run = runOf[tr.r + '|' + start];
+    if (!run) return;
+    const w = waves[run.train] || (waves[run.train] = { id: run.train, isAm: run.isAm, start: start, end: end, trips: [] });
+    w.start = Math.min(w.start, start);
+    w.end = Math.max(w.end, end);
+    w.trips.push({ route: tr.r, start: start, end: end, stops: tr.s });
+  });
+  shuttleWaveRunsCache = Object.keys(waves).map(k => waves[k]).sort((a, b) => a.start - b.start);
+  return shuttleWaveRunsCache;
+}
+// Active waves at sec (usually one; PM ACE04 and ACE06 overlap by 4 min), earliest first.
+function shuttleActiveWaves(sec) {
+  return shuttleWaveRuns().filter(w => sec >= w.start && sec <= w.end);
+}
+// The wave the Shuttles drawer shows: an active wave while one runs, unless the upcoming wave is
+// itself active (PM overlap keeps today's pick); otherwise the upcoming wave as before.
+function shuttleShownWave() {
+  const day = shuttleDayWaveState();
+  const pt = shuttlePacific(new Date(nowMs()));
+  const act = pt.weekend ? [] : shuttleActiveWaves(pt.sec);
+  if (!act.length || (day.wave && act.some(w => w.id === day.wave.id))) return { isAm: day.isAm, wave: day.wave, reason: day.reason, active: null };
+  const w = act[act.length - 1];
+  return { isAm: w.isAm, wave: { id: w.id, gaSec: trainGaSec(w.id) }, reason: '', active: w };
+}
+// Current activity of one route on an active wave, from the published timetable.
+function shuttleRunActivity(active, routeId, sec) {
+  const trips = active.trips.filter(t => t.route === routeId).sort((a, b) => a.start - b.start);
+  if (!trips.length) return '';
+  const on = trips.find(t => sec >= t.start && sec <= t.end);
+  if (on) {
+    const st = on.stops;
+    if (sec >= st[st.length - 1][0]) return 'At ' + st[st.length - 1][1];
+    let i = 0;
+    while (i < st.length - 1 && st[i + 1][0] <= sec) i++;
+    if (Math.abs(sec - st[i][0]) < 45) return (i === 0 ? 'At ' : 'Next: ') + st[i][1];
+    return 'Next: ' + st[i + 1][1];
+  }
+  const later = trips.find(t => t.start > sec);
+  if (later) return 'Next trip ' + fmtClockCompact(later.start);
+  return 'Run finished ' + fmtClockCompact(trips[trips.length - 1].end);
+}
 // F3 (V8.6 QA): the upcoming wave of a half-day, or null when there is none: weekends (PT)
 // or every wave of that half-day more than 300 s past. Callers show a neutral state then.
 function shuttleWaveState(isAm) {
@@ -6377,10 +6463,12 @@ function renderShuttlesTab() {
   const shList = ACE_EMBEDDED_SCHEDULES.shuttles || [];
   const pt = shuttlePacific(new Date(nowMs()));
   let isAm = pt.sec < 12 * 3600;
-  const waveState = shuttleDayWaveState();
+  const waveState = shuttleShownWave();
   if (isAm && !waveState.isAm) isAm = false; // AM waves done: the hub banner shows the next PM wave
   const nxt = nextTrainForDir(isAm);
   const wave = waveState.wave;
+  const active = waveState.active; // V8.6.9: the wave whose shuttles are running now, or null
+  const live = scheduledShuttlesNow(new Date(nowMs())).filter(x => !x.anchor);
 
 
   // Honest hub banner: all 8 shuttles meet the same ACE train wave together at Great America
@@ -6397,6 +6485,15 @@ function renderShuttlesTab() {
       ? 'All 8 Great America shuttles run Monday–Friday'
       : 'Next shuttle wave on the next weekday morning';
     if (hubDep) hubDep.hidden = true;
+  } else if (active && active.trips.some(t => pt.sec >= t.start && pt.sec <= t.end)) {
+    // V8.6.9: wave in progress: name the run, not the next wave hours ahead.
+    // Count only routes whose own trip of this wave is running now (repositioning shuttles are not running it).
+    const n = active.trips.filter(t => pt.sec >= t.start && pt.sec <= t.end).map(t => t.route).filter((r, i, a) => a.indexOf(r) === i).length;
+    if (hubTitle) hubTitle.textContent = (n >= 8 ? 'All 8 shuttles' : (n === 1 ? '1 shuttle' : n + ' shuttles')) + ' running ' + displayId(wave.id);
+    if (hubSub) hubSub.textContent = isAm
+      ? 'From Great America · last shuttle stop ' + fmtClockCompact(active.end)
+      : 'To Great America · shuttles arrive by ' + fmtClockCompact(active.end);
+    if (hubDep) { hubDep.hidden = false; hubDep.textContent = (isAm ? 'Train arr. ' : 'Train dep. ') + fmtClockCompact(wave.gaSec); }
   } else {
     if (hubTitle) hubTitle.textContent = 'All 8 shuttles meet ' + displayId(wave.id);
     if (hubSub) hubSub.textContent = shuttleTransferNote(isAm, wave.id, waveDep);
@@ -6406,7 +6503,7 @@ function renderShuttlesTab() {
   // V8.6.1 Option A: the 8 route cards are the only route selector; all 8 always listed.
   const all8 = document.getElementById('shShowAll');
   if (all8) all8.hidden = !shuttleFocus;
-  const liveShuttles = (window._shuttles || []).filter(x => !x.anchor);
+  const liveShuttles = live;
   setDrawerHtml(cardsEl, shList.map(s => {
     const liveHit = liveShuttles.find(x => shuttleOnRoute(x, s.id));
     const runs = isAm ? s.am : s.pm;
@@ -6414,14 +6511,19 @@ function renderShuttlesTab() {
     const depSec = run ? (isAm ? run.stops[0][1] : run.stops[run.stops.length - 1][1]) : 0;
     const mins = depSec ? Math.round((depSec - pt.sec) / 60) : null;
     const etaTxt = liveHit ? 'Live' : (mins !== null && mins > 0 && mins <= 180 ? (mins + ' min') : (depSec ? fmtBoardClock(depSec) : 'Weekday'));
-    const subTxt = s.area + (s.id === 'gray' ? ' (L1/L2)' : '') + (wave ? ' · Meets ' + displayId(run ? run.train : wave.id) : '');
-    const active = shuttleFocus === s.id ? ' active' : '';
-    return '<div class="sh-card' + active + '">' +
+    const areaTxt = s.area + (s.id === 'gray' ? ' (L1/L2)' : '');
+    // A route whose run already ended (dot gone) still belongs to the active wave: show its finish, not "Meets".
+    const actTxt = active ? shuttleRunActivity(active, s.id, pt.sec) : '';
+    const showAct = !!actTxt && (liveHit || /^Run finished/.test(actTxt));
+    const subTxt = showAct ? areaTxt + ' · ' + displayId(wave.id) + ' · ' + actTxt
+      : areaTxt + (wave ? ' · Meets ' + displayId(run ? run.train : wave.id) : '');
+    const activeCls = shuttleFocus === s.id ? ' active' : '';
+    return '<div class="sh-card' + activeCls + '">' +
       '<span class="sh-bar' + (s.outline ? ' swatch-outline' : '') + '" style="background:' + gridEsc(s.color) + '"></span>' +
       '<button type="button" class="sh-card-main" data-sh-select="' + gridEsc(s.id) + '" aria-pressed="' + (shuttleFocus === s.id ? 'true' : 'false') + '">' +
         '<div class="sh-card-info">' +
           '<div class="sh-card-name"><span class="swatch-dot' + (s.outline ? ' swatch-outline' : '') + '" style="background:' + gridEsc(s.color) + '"></span>' + gridEsc(s.name) + ' <span class="sh-vta-tag">' + gridEsc(s.vta || '') + '</span></div>' +
-          '<div class="sh-card-meta">' + gridEsc(subTxt) + '</div>' +
+          '<div class="sh-card-meta' + (showAct ? ' sh-meta-act' : '') + '">' + gridEsc(subTxt) + '</div>' +
         '</div>' +
         '<span class="sh-card-eta">' + gridEsc(etaTxt) + '</span>' +
       '</button>' +
@@ -6478,7 +6580,7 @@ function schedGridHtml(west) {
   return h + '</tbody></table>';
 }
 
-function shuttleWaveCardHtml(isAm, nextId) {
+function shuttleWaveCardHtml(isAm, nextId, active) {
   if (!nextId) {
     // F3: no upcoming wave (weekend or all waves of this half-day past): neutral card.
     const st = shuttleWaveState(isAm);
@@ -6496,7 +6598,7 @@ function shuttleWaveCardHtml(isAm, nextId) {
     ? ('Train arrives ' + fmtClockCompact(ga) + ' → All 8 shuttles dep. ' + fmtClockCompact(shSec))
     : ('All 8 shuttles arr. by ' + fmtClockCompact(shSec) + ' → Train departs ' + fmtClockCompact(ga));
   return '<div class="sc-wave-card">' +
-    '<div class="sc-wave-top"><span class="sc-wave-title">' + gridEsc(displayId(nextId)) + ' · Great America Hub</span><span class="sc-wave-pill">Next Wave</span></div>' +
+    '<div class="sc-wave-top"><span class="sc-wave-title">' + gridEsc(displayId(nextId)) + ' · Great America Hub</span><span class="sc-wave-pill">' + (active ? 'Running now' : 'Next Wave') + '</span></div>' +
     '<div class="sc-wave-main">' + gridEsc(mainLine) + '</div>' +
     '<div class="sc-wave-sub">' + gridEsc(shuttleTransferNote(isAm, nextId, shSec)) + '</div>' +
   '</div>';
@@ -6611,12 +6713,12 @@ function shuttleRouteGridHtml(runs, nextId) {
 
 // Single-route schedule: hub wave card, route header, then the timetable grid(s) only. The
 // stacked per-train stop lists that repeated the grid were removed in V8.6.2.
-function shuttleScheduleSingleRouteHtml(routeId, isAm, nextId) {
+function shuttleScheduleSingleRouteHtml(routeId, isAm, nextId, active) {
   const s = (ACE_EMBEDDED_SCHEDULES.shuttles || []).find(x => x.id === routeId);
   if (!s) return '';
   let runs = isAm ? s.am : s.pm;
   if (s.id === 'gray' && scGrayLine) runs = runs.filter(r => r.line === scGrayLine);
-  let h = shuttleWaveCardHtml(isAm, nextId) +
+  let h = shuttleWaveCardHtml(isAm, nextId, active) +
     '<div class="sc-route-hdr"><div class="sc-route-hdr-l">' +
     '<span class="swatch-dot' + (s.outline ? ' swatch-outline' : '') + '" style="background:' + gridEsc(s.color) + ';width:12px;height:12px"></span>' +
     '<div><h3>' + gridEsc(s.name) + ' · ' + gridEsc(s.fullArea) + '</h3></div>' +
@@ -6671,7 +6773,9 @@ function renderSchedulesTab(autoScroll) {
   const sDir = scShuttleDirNow();
   const isAm = sDir === 'am';
   const nxt = nextTrainForDir(isAm);
-  const nextWaveId = (shuttleWaveState(isAm).wave || {}).id || '';
+  const shown = shuttleShownWave();
+  const active = shown.active && shown.isAm === isAm ? shown.active : null;
+  const nextWaveId = active ? active.id : ((shuttleWaveState(isAm).wave || {}).id || '');
   setDrawerHtml(dirSeg,
     '<button type="button" data-sd="am" aria-pressed="' + (isAm ? 'true' : 'false') + '">AM · From train (WB)</button>' +
     '<button type="button" data-sd="pm" aria-pressed="' + (!isAm ? 'true' : 'false') + '">PM · To train (EB)</button>');
@@ -6695,16 +6799,17 @@ function renderSchedulesTab(autoScroll) {
 
   if (nextNote) {
     const st = shuttleWaveState(isAm);
-    nextNote.textContent = nextWaveId ? ('NEXT: ' + displayId(nextWaveId) + ' · ' + fmtClockAmPm(st.wave.gaSec))
+    nextNote.textContent = active ? ('RUNNING: ' + displayId(active.id) + ' · ' + fmtClockAmPm(trainGaSec(active.id)))
+      : nextWaveId ? ('NEXT: ' + displayId(nextWaveId) + ' · ' + fmtClockAmPm(st.wave.gaSec))
       : shuttleNoWaveText(isAm, st.reason);
   }
 
   if (scShuttleRoute === 'all') {
     body.className = 'sc-body sc-has-matrix';
-    setDrawerHtml(body, shuttleWaveCardHtml(isAm, nextWaveId) + shuttleScheduleMatrixHtml(isAm, nextWaveId) + shuttleScheduleTrainGroupedHtml(isAm, nextWaveId));
+    setDrawerHtml(body, shuttleWaveCardHtml(isAm, nextWaveId, active) + shuttleScheduleMatrixHtml(isAm, nextWaveId) + shuttleScheduleTrainGroupedHtml(isAm, nextWaveId));
   } else {
     body.className = 'sc-body';
-    setDrawerHtml(body, shuttleScheduleSingleRouteHtml(scShuttleRoute, isAm, nextWaveId));
+    setDrawerHtml(body, shuttleScheduleSingleRouteHtml(scShuttleRoute, isAm, nextWaveId, active));
   }
 
 }
